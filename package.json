@@ -1,0 +1,1 @@
+{"type":"module","scripts":{"start":"node server.js","test":"node --test"},"devDependencies":{"playwright-core":"^1.66.1"},"dependencies":{"@fontsource-variable/nunito":"^6.0.0"}}

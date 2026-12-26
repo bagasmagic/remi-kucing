@@ -1,0 +1,66 @@
+﻿body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation}
+.hud,.dock{position:fixed;z-index:3;display:flex;align-items:center;pointer-events:none;font-family:"Trebuchet MS",system-ui,sans-serif;font-weight:800;color:#493224}
+.hud{top:max(env(safe-area-inset-top),14px);left:2%;right:2%;justify-content:space-between}
+.brand{width:clamp(164px,21vw,244px);filter:drop-shadow(0 3px #51383058);transform:rotate(-4deg)}
+.brand svg{display:block}
+.dock{left:50%;translate:-50% 0;gap:clamp(7px,1.1vw,15px);bottom:max(3.5dvh,env(safe-area-inset-bottom),14px)}
+.hud button,.dock button,dialog button,section button{
+ pointer-events:auto;display:flex;align-items:center;gap:9px;justify-content:center;color:#4d3329;
+ border:2px solid #51332a;border-radius:17px;min-height:50px;
+ background:linear-gradient(#fff8e4,#ffe6af);box-shadow:inset 0 3px #ffffff70,0 4px #845033,0 6px #462a22,0 10px 14px #3a291f44;
+ font-weight:800;white-space:nowrap;transition:transform .16s,filter .2s}
+.hud button:active,.dock button:active,dialog button:active{transform:translateY(3px)}
+.hud .playerTab{border-radius:35px;padding:4px 16px 4px 5px;gap:9px}
+.playerTab span{overflow:hidden;text-overflow:ellipsis;max-width:22vw}
+.playerTab svg{width:16px}.playerTab img{background:#efbf7e;border:1px solid #5a3b29}
+.dock .round{border-radius:50%;width:50px;padding:0}
+.dock .play,dialog .primary,section .primary,dialog .stack .option:first-child{background:linear-gradient(#ffda72,#ffab45)}
+.dock .play{padding:12px 30px;min-height:59px;font-size:19px;border-radius:20px;transform:rotate(-1.5deg)}
+.dock .play:hover{transform:translateY(-4px) rotate(0)}
+dialog,.result section{color:#50352b;background:radial-gradient(ellipse at 30% 0,#fff9eb,#ffebc5);border:3px solid #583a30;box-shadow:0 7px #966043,0 10px #553930,0 20px 55px #432e2d62,inset 0 0 0 4px #fff8df;max-height:88dvh}
+dialog[open],.result section{animation:openPaper .25s cubic-bezier(.19,.8,.27,1.2)}
+@keyframes openPaper{from{opacity:0;transform:translateY(20px) scale(.94) rotate(-2deg)}}
+dialog::backdrop{background:#3020286e;backdrop-filter:blur(4px)}
+dialog h2,section h2{font:bold 28px/1.17 Georgia,serif;letter-spacing:-.75px}
+dialog .stack,section .stack{gap:15px;padding-bottom:6px}
+dialog button,section button{box-shadow:0 3px #a97953;border-color:#684534;min-height:44px;border-radius:14px}
+dialog .x{min-height:36px;width:36px;right:15px;top:15px;border-radius:100%}
+dialog .option{display:grid;grid-template-columns:auto 1fr auto;text-align:left;padding:13px 14px;gap:14px}
+.option svg:last-child{width:17px}
+dialog .avatars{justify-content:space-between;gap:4px}
+.avatars button{padding:6px}
+dialog .quest{display:grid;gap:10px;justify-items:center}
+.quest progress{accent-color:#337568}
+dialog input,dialog select{border:2px solid #c9a67c;background:#fff9eb}
+dialog .person{white-space:normal;text-align:left;justify-content:start}
+dialog p{line-height:1.55}
+.result section{overflow:auto}
+.table .hand .card{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;pointer-events:auto}
+.table .hand .vacant{opacity:.18!important;transform:none!important;outline:2px dashed #ffdda3}
+.table .card.lifted{pointer-events:none!important;z-index:120!important;transform:rotate(4deg) scale(1.12)!important;filter:drop-shadow(2px 12px 10px #1b0c0b66)!important;transition:none!important;animation:none!important;cursor:grabbing;margin:0!important}
+.flyingBack{position:fixed;z-index:80;pointer-events:none;width:44px;height:64px;border-radius:6px;border:3px solid #fff5d5;background:repeating-linear-gradient(45deg,#285365 0 3px,#42838a 3px 5px);box-shadow:0 4px 10px #0a130b55}
+@media(max-width:600px){
+ .hud{top:max(env(safe-area-inset-top),10px);left:9px;right:9px}.brand{width:min(46vw,194px)}
+ .hud .playerTab{padding-right:10px;gap:6px;min-height:42px}.playerTab .face{width:32px;height:32px}.playerTab svg{display:none}
+ .dock .library span{display:none}.dock .round,.dock .library{width:44px;min-height:44px;padding:0;border-radius:50%}
+ .dock .play{font-size:15px;padding:10px 12px;gap:4px;min-height:50px}
+ .dock{gap:clamp(4px,1.9vw,12px)}
+ dialog{padding:20px}
+}
+@media(max-width:355px){.dock .play svg{display:none}.dock .play{padding:10px}.avatars img{max-width:34px}}
+@media(max-height:490px){.brand{width:150px}.hud{top:5px}.dock{bottom:10px}.dock button,.dock .play{min-height:42px;padding:6px 12px;font-size:15px}.dock .round{width:41px;padding:0}}
+@media(prefers-reduced-motion:reduce){dialog[open],.result section{animation:none}}
+.ceki .trash.target{outline:3px dashed #ffdb82;outline-offset:6px;border-radius:14px;background:#ffc64944}
+.ceki .trash.target b{color:#fff;background:#c74a31;border-radius:18px;padding-inline:10px}
+.ceki .trash.target b:before{content:"Buang di sini";font-size:14px}
+.ceki .trash.target b{font-size:0}
+.ceki .lifted.card{rotate:0deg}
+.ceki .cekiBadge{position:absolute;z-index:4;right:-5px;top:-10px;transform:rotate(6deg);background:#ffdc68;border:2px solid #623926;color:#572817;font:900 12px/1.2 system-ui;padding:2px 7px;border-radius:12px;box-shadow:0 2px #452a21;pointer-events:none}
+.ceki .actions .callCeki{background:#ffe064;color:#5f2711;font-size:clamp(16px,2.4vw,22px);animation:callCeki 1s ease-in-out infinite alternate}
+@keyframes callCeki{to{box-shadow:0 0 19px 5px #ffde78}}
+@media(max-width:640px){.ceki .cekiBadge{font-size:10px;top:-7px;padding:1px 4px}}
+@media(prefers-reduced-motion:reduce){.ceki .actions .callCeki{animation:none}}
+dialog .avatars button{min-width:0;flex:1;padding:5px 2px}
+dialog .avatars img{width:min(10vw,40px);height:auto}
+

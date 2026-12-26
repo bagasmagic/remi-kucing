@@ -1,0 +1,63 @@
+import {chromium} from 'playwright-core'
+import {deal,step} from './public/game.js'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const p=await browser.newPage({viewport:{width:1190,height:770}})
+ p.setDefaultTimeout(12000)
+ const s=deal([{name:'Mimi',avatar:0},{name:'Bimo',bot:true,avatar:1}],2)
+ s.j=10;s.pile=[22,26,18,13,11,46,85,16,86,29,20,47];s.turn=1;s.phase='discard'
+ Object.assign(s.players[0],{hand:[31,32,33,34,15,2,51],set:true})
+ s.players[1].hand=[41,0,8,49,24,39,48,28]
+ step(s,1,'discard',41)
+ assert.equal(s.offer.card,41)
+ delete s.offer
+ await p.goto('http://localhost:4173/')
+ await p.evaluate(s=>localStorage.local=JSON.stringify(s),s)
+ await p.goto('http://localhost:4173/')
+ const click=a=>p.click('[data-a="'+a+'"]')
+ for(const a of ['lobby','seat0','resume'])await click(a)
+ await p.waitForTimeout(1000)
+ for(const x of [31,32,33,34])await click('pick'+x)
+ await p.screenshot({path:'run-before.png'})
+ await click('manual')
+ await p.waitForSelector('.myGroups .card')
+ assert.equal(await p.locator('.myGroups .card').count(),4)
+ assert.equal(await p.locator('.hand .card').count(),3)
+ assert.ok(await p.locator('[data-a=draw]').isEnabled())
+ await p.waitForTimeout(800)
+ await p.screenshot({path:'run-after.png'})
+ for(const x of [15,2])await click('pick'+x)
+ await click('take12')
+ await p.waitForSelector('.catchScene')
+ const game=await p.evaluate(()=>JSON.parse(localStorage.local))
+ assert.equal(game.closed,51)
+ assert.equal(game.winningCard,41)
+ assert.equal(game.players[0].bonus,100)
+ await p.waitForTimeout(2000)
+ await p.screenshot({path:'run-caught.png'})
+ const deck=deal([{name:'Bagas',avatar:0},{name:'Ayu',bot:true,avatar:2}],2)
+ deck.j=10;deck.pile=[22,41,14,40,47];deck.deck=[8,54]
+ Object.assign(deck.players[0],{hand:[31,32,33,34,15,2,51],set:true})
+ await p.evaluate(s=>localStorage.local=JSON.stringify(s),deck)
+ await p.reload()
+ for(const a of ['lobby','seat0','resume','draw','pick31','pick32','pick33','pick34','manual'])await click(a)
+ await p.waitForSelector('[data-a=close]')
+ assert.match(await p.locator('[data-a=close]').textContent(),/K♠/)
+ await p.waitForTimeout(800)
+ await p.screenshot({path:'king-close.png'})
+ await p.evaluate(()=>{
+  const old=JSON.parse(localStorage.local)
+  delete old.wasSet;delete old.laidAfterDraw
+  localStorage.local=JSON.stringify(old)
+ })
+ await p.reload()
+ for(const a of ['lobby','seat0','resume'])await click(a)
+ await click('close')
+ await p.waitForSelector('.closingScene')
+ const won=await p.evaluate(()=>JSON.parse(localStorage.local))
+ assert.equal(won.closed,51)
+ assert.equal(won.players[0].bonus,100)
+ console.log('Close K spades, duplicate 3 clubs OK')
+ console.log('6-9 hearts before draw, 3 spades capture with 3 diamonds and clubs, K spades cover OK')
+}finally{await browser.close()}

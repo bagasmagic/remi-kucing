@@ -1,0 +1,41 @@
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const host=await browser.newPage({viewport:{width:390,height:844}})
+ const guest=await browser.newPage()
+ const errors=[]
+ for(const p of [host,guest]){
+  p.setDefaultTimeout(15000)
+  p.on('pageerror',e=>errors.push(e.message))
+ }
+ const click=(p,a)=>p.click('[data-a="'+a+'"]')
+ await host.goto('http://localhost:4173/')
+ for(const a of ['tour','go5','seat0'])await click(host,a)
+ await host.waitForFunction(()=>[...document.querySelectorAll('.decorPreview')].filter(i=>i.naturalWidth===320).length===5)
+ await host.locator('dialog').screenshot({path:'decor-list.png'})
+ for(const a of ['x','outside','tour','go2','seat0','private'])await click(host,a)
+ await host.selectOption('#size','2')
+ await click(host,'start-private')
+ const code=(await host.locator('[data-a=copy]').textContent()).slice(0,6)
+ assert.match(code,/^[A-F0-9]{6}$/)
+ await guest.goto('http://localhost:4173/?room='+code)
+ await click(guest,'room'+code)
+ await guest.waitForSelector('[data-a=copy]')
+ for(const p of [guest,host])await click(p,'seat0')
+ await click(host,'begin')
+ await host.waitForSelector('.yourTurn')
+ await guest.waitForSelector('.rivals .active[aria-current=true]')
+ await host.waitForTimeout(800)
+ await host.screenshot({path:'turn-mine.png'})
+ await click(host,'draw')
+ await host.locator('.hand button').first().click()
+ await click(host,'discard')
+ await host.waitForTimeout(600)
+ if(await host.locator('[data-a=ceki]').count())await click(host,'ceki')
+ await guest.waitForSelector('.yourTurn')
+ await host.waitForSelector('.rivals .active')
+ await host.screenshot({path:'turn-other.png'})
+ assert.deepEqual(errors,[])
+ console.log('Shop previews, private invite, seating, turn change OK')
+}finally{await browser.close()}
