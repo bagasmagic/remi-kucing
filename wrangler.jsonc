@@ -3,6 +3,9 @@
   "name": "remi-kucing",
   "main": "worker.js",
   "compatibility_date": "2026-03-01",
+  "routes": [
+    { "pattern": "remi.bagasdharma.my.id", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
