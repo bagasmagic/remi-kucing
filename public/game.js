@@ -9,7 +9,6 @@ export function meld(ids,j,wild,decks=1,closing=false){
  const repeated=new Set(real.map(c=>c%52)).size!==real.length
  if(repeated&&!(decks===2&&sameRank&&(ids.length===4||closing&&ids.length===3&&!ws.length)))return
  if(sameRank){
-  if(r===1&&ws.length)return
   const faces=[...real]
   if(ws.length)faces.push([0,13,26,39].find(x=>!real.some(c=>suit(c)===x/13))+r-1)
   return {ids:[...real,...ws],faces,run:false}
@@ -35,7 +34,7 @@ function* candidates(h,n,j,required){
  if(h.length<=11){yield* choose(h,n);return}
  const uniq=[...new Map([...h, ...h.filter(x=>x===required)].map(c=>[c%52,c])).values()]
  const wild=uniq.filter(c=>rank(c)===j).sort((a,b)=>Number(b===required)-Number(a===required)).slice(0,1)
- for(let r=1;r<=13&&n<=4;r++)if(r!==j)yield* choose([...(n===4?h:uniq).filter(c=>rank(c)===r),...(r===1?[]:wild)],n)
+ for(let r=1;r<=13&&n<=4;r++)if(r!==j)yield* choose([...(n===4?h:uniq).filter(c=>rank(c)===r),...wild],n)
  for(let t=0;t<4;t++){
   for(let r=2;r+n<=11;r++){
    const cards=uniq.filter(c=>suit(c)===t&&rank(c)>=r&&rank(c)<r+n&&rank(c)!==j)

@@ -178,15 +178,17 @@ test('Keruk sisa lebih dari 7 boleh disusun manual sebelum buang agar tidak Ngeb
  assert.equal(s.phase,'draw')
  assert.equal(s.turn,1)
 })
-test('KQJ tidak boleh campur angka, As hanya dengan As tanpa Joker, 4 As bukan seri awal',()=>{
+test('KQJ tidak boleh campur angka, As hanya dengan As (boleh Joker setelah buka Seri), 4 As bukan seri awal',()=>{
  // Number vs Court separation (clubs: 8=7, 9=8, 10=9, J=10, Q=11, K=12; Joker j=4 is card 3)
  assert(!meld([8,9,10],4,true))   // 9-10-J rejected
  assert(!meld([9,10,11],4,true))  // 10-J-Q rejected
  assert(meld([10,11,12],4,false).run) // J-Q-K valid
  assert.deepEqual(meld([10,11,3],4,true).faces,[10,11,12]) // J-Q-Joker -> J-Q-K
  assert.deepEqual(meld([8,9,3],4,true).faces,[7,8,9])     // 9-10-Joker -> 8-9-10 (never 9-10-J)
- // Ace only with Ace (no Joker even when wild=true)
- assert(!meld([0,13,3],4,true))        // A-A-Joker rejected
+ // Ace only with Ace; Joker allowed after opening natural Seri (wild=true)
+ assert(!meld([0,13,3],4,false))       // A-A-Joker rejected before opening
+ assert.equal(meld([0,13,3],4,true).run,false) // A-A-Joker allowed as Tris after opening
+ assert.deepEqual(meld([0,13,3],4,true).faces,[0,13,26])
  assert(!meld([0,13,26],4,false).run)  // A-A-A is Tris
  assert(!meld([0,13,26,39],4,false).run) // A-A-A-A is Tris
  // 4 Aces cannot substitute for first Seri when scooping
@@ -695,4 +697,25 @@ test('Skoring: angka 2-10=5, J/Q/K=10, As=15, Joker sisa=-25, bonus tutup 50/100
  assert.equal(leftoverValue(3,4),25)
  assert.equal(leftoverValue(12,13),25)
  assert.equal(closingBonus(3,4),250)
+})
+
+test('Ceki dengan Joker pada As: J♣(Joker) A♠ A♦ A♥ 3♦ 4♦ 3♥ menunggu 2♦ atau 5♦',()=>{
+ const s=fresh(2,2);s.j=11;s.pile=[36] // J♥ locked indicator
+ const p=s.players[0]
+ p.hand=[10,39,13,26,15,16,28] // J♣(Joker), A♠, A♦, A♥, 3♦, 4♦, 3♥
+ assert.equal(waiting(p,s),true)
+ s.phase='ceki'
+ const waits=view(s,0).waits.map(w=>w.card)
+ assert.ok(waits.includes('2♦'))
+ assert.ok(waits.includes('5♦'))
+ // Drawing 5♦(17) closes cleanly with 3♥(28): Seri 3♦-4♦-5♦ + 4-of-a-kind A♠-A♦-A♥-J♣(Joker)
+ p.set=true;s.deck=[1,17];s.phase='draw';s.turn=0
+ step(s,0,'draw')
+ assert.equal(view(s,0).closeCard,28)
+ step(s,0,'close',28)
+ assert.equal(s.winner,0)
+ assert.equal(s.closed,28)
+ assert.equal(s.players[0].groups[0].run,true)
+ assert.equal(s.players[0].groups[1].run,false)
+ assert.equal(s.players[0].groups[1].ids.length,4)
 })
