@@ -207,11 +207,12 @@ async function sync(op,extra,silent=false){
   if(r.game){watching=false;if(op!=='poll'||!state||state.phase==='end'||state.turn!==r.game.turn)dlg.close();render(r.game)}
   else if(r.private){
    if(r.spectate&&watching){renderSpectator(r.spectate);return}
-   if(!r.inGame&&watching){watching=false;visit(2);return}
+   const endedWhileWatching=!r.inGame&&watching
+   if(!r.inGame){state=null;watching=false}
    if(r.inGame&&op==='join'){
     msg('Permainan sedang berlangsung · Klik Nonton meja untuk melihat')
    }
-   if(place!==2||!$('#floor')||op==='join'||op==='resume'){
+   if(endedWhileWatching||place!==2||!$('#floor')||op==='join'||op==='resume'||op==='backHouse'){
     dlg.close();visit(2)
    }else roomTools()
   }
@@ -275,7 +276,7 @@ function render(s){
   document.querySelectorAll('.flyingBack').forEach(el=>el.remove())
   const cover=s.revealedCover
   const proof=s.catchReveal?captureRecap(s,esc):''
-  const scores='<div class="result"><section><small>RONDE '+s.round+' · +'+reward+' koin</small><h2>'+esc(s.champ!=null?s.players[s.champ].name+' menang pertandingan!':s.note)+'</h2>'+(p.turns!=null?'<p class="turnSummary">'+p.turns+' giliranmu'+(p.firstRivalCeki!=null?' · Ceki lawan pertama setelah '+p.firstRivalCeki+' giliranmu':' · Lawan belum Ceki')+'</p>':'')+roundTable(s,esc)+'<p>Target 500 poin · Skor minimal 0</p><div class="stack">'+(!online||online.host===s.me?btn('next',s.champ!=null?'Main lagi':'Ronde berikutnya','primary'):'Menunggu tuan rumah')+btn('leave','Kembali ke kampung')+'</div></section></div>'
+  const scores='<div class="result"><section><small>RONDE '+s.round+' · +'+reward+' koin</small><h2>'+esc(s.champ!=null?s.players[s.champ].name+' menang pertandingan!':s.note)+'</h2>'+(p.turns!=null?'<p class="turnSummary">'+p.turns+' giliranmu'+(p.firstRivalCeki!=null?' · Ceki lawan pertama setelah '+p.firstRivalCeki+' giliranmu':' · Lawan belum Ceki')+'</p>':'')+roundTable(s,esc)+'<p>Target 500 poin · Skor minimal 0</p><div class="stack">'+(!online||online.host===s.me?btn('next',s.champ!=null?'Main lagi':'Ronde berikutnya','primary'):'Menunggu tuan rumah')+(online?.private?btn('backHouse','Kembali ke rumah')+btn('leave','Keluar dari rumah'):btn('leave','Kembali ke kampung'))+'</div></section></div>'
   if(cover!=null&&prev&&prev.phase!=='end'&&$('.table')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    animateClose(root,s,paper(s,cover),back(),esc(s.note),proof,scores)
   }else root.innerHTML=scores
@@ -421,7 +422,14 @@ async function action(a){
  else if(a==='copy'){try{await navigator.clipboard.writeText((location.protocol==='https:'?location.origin:online.invite||location.origin)+'/?room='+online.code);msg('Undangan tersalin')}catch{msg('Kode meja '+online.code)}}
  else if(a==='begin')await sync('start')
  else if(a==='next'){if(online)await sync('next');else{local=deal(local.players.map(p=>({...p,score:local.champ!=null?0:p.score})),local.decks,local.champ!=null?1:local.round+1);offline()}}
- else if(a==='exit')show('Kembali ke kampung?',btn('leave',online?'Tinggalkan meja':'Simpan dan keluar','primary'))
+ else if(a==='exit'){
+  if(online?.private)show('Keluar dari meja?',btn('backHouse','Kembali ke rumah','primary wide')+btn('leave','Keluar dari rumah','wide'))
+  else show('Kembali ke kampung?',btn('leave',online?'Tinggalkan meja':'Simpan dan keluar','primary'))
+ }
+ else if(a==='backHouse'){
+  dlg.close();state=null;watching=false
+  if(online)await sync('backHouse')
+ }
  else if(a==='leave'){if(online)await sync('leave');else{if(local?.phase==='end'&&local.champ!=null){local=null;save('local',null)}home()}}
  else if(a.startsWith('pick')){if(state.turn!==state.me||!['draw','discard'].includes(state.phase))return;const x=+a.slice(4);picks=picks.includes(x)?picks.filter(y=>y!==x):[...picks,x];selected=state.phase==='discard'&&picks.length===1?picks[0]:null;render(state)}
  else if(a.startsWith('take')){

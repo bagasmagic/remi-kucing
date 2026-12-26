@@ -67,11 +67,11 @@ export class LobbyDO extends DurableObject {
         r.v++;
         changed = true;
       } else if (r.game.phase !== "end") {
-        const seatToken = r.players?.[r.game.turn];
+        const seatToken = r.players ? r.players[r.game.turn] : r.members[r.game.turn]?.token;
         const seatMember = seatToken
           ? r.members.find((x) => x.token === seatToken)
-          : r.members[r.game.turn];
-        if (seatMember && idle(seatMember)) {
+          : null;
+        if (seatToken === null || (seatMember && idle(seatMember))) {
           bot(r.game, true);
           r.v++;
           changed = true;
@@ -269,6 +269,28 @@ export class LobbyDO extends DurableObject {
       const text = String(b.text || "").trim().slice(0, 24);
       if (text) {
         m[i].emote = { text, at: now };
+        r.v++;
+        dirty = true;
+      }
+    }
+
+    if (r.private && b.op === "backHouse") {
+      if (r.game) {
+        if (r.game.phase === "end") {
+          r.game = null;
+          r.players = null;
+          m.forEach((x) => (x.seated = false));
+        } else {
+          m[i].seated = false;
+          if (r.players) {
+            const k = r.players.indexOf(token);
+            if (k >= 0) r.players[k] = null;
+            if (r.players.every((t) => !t)) {
+              r.game = null;
+              r.players = null;
+            }
+          }
+        }
         r.v++;
         dirty = true;
       }

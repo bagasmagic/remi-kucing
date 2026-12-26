@@ -101,6 +101,18 @@ test('Rumah permanen: kode tetap, owner rejoin tanpa duplikat, kapasitas nongkro
  assert.equal(drawn.game.phase,'discard')
  await assert.rejects(()=>call({op:'move',code:'AABBCC',token:g2.token,v:drawn.v,a:'draw'}),/Meja berubah/)
 
+ // Player leaves table back to house (stays inside house as spectator)
+ const back1=await call({op:'backHouse',code:'AABBCC',token:host.token})
+ assert.equal(back1.members.length,3)
+ assert.equal(back1.game,undefined)
+ assert.equal(back1.inGame,true)
+ assert.ok(back1.spectate)
+
+ // Last seated player leaves table back to house -> game ends back to hangout mode
+ const back2=await call({op:'backHouse',code:'AABBCC',token:g1.token})
+ assert.equal(back2.inGame,false)
+ assert.equal(back2.members.length,3)
+
  // Cleanup room.
  for(const p of [host,g1,g2])await call({op:'leave',code:'AABBCC',token:p.token})
 })

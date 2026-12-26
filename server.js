@@ -163,6 +163,21 @@ function api(b){
   const text=String(b.text||'').trim().slice(0,24)
   if(text){m[i].emote={text,at:now};r.v++}
  }
+ if(r.private&&b.op==='backHouse'){
+  if(r.game){
+   if(r.game.phase==='end'){
+    r.game=null;r.players=null;m.forEach(x=>x.seated=false)
+   }else{
+    m[i].seated=false
+    if(r.players){
+     const k=r.players.indexOf(token)
+     if(k>=0)r.players[k]=null
+     if(r.players.every(t=>!t)){r.game=null;r.players=null}
+    }
+   }
+   r.v++
+  }
+ }
  if(b.op==='leave'){
   if(!r.game)m.splice(i,1)
   else m[i].last=0
@@ -201,9 +216,9 @@ setInterval(()=>{
   if(!r.game){r.members=r.members.filter(x=>!idle(x));continue}
   if(expireTurn(r.game))r.v++
   else if(r.game.phase!=='end'){
-   const seatToken=r.players?.[r.game.turn]
-   const seatMember=seatToken?r.members.find(x=>x.token===seatToken):r.members[r.game.turn]
-   if(seatMember&&idle(seatMember)){bot(r.game,true);r.v++}
+   const seatToken=r.players?r.players[r.game.turn]:r.members[r.game.turn]?.token
+   const seatMember=seatToken?r.members.find(x=>x.token===seatToken):null
+   if(seatToken===null||(seatMember&&idle(seatMember))){bot(r.game,true);r.v++}
   }
  }
 },1200).unref()
