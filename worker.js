@@ -321,7 +321,7 @@ export class LobbyDO extends DurableObject {
       dirty = true;
     }
 
-    if (dirty || b.op === "poll") this.save();
+    if (dirty) this.save();
     if (this.rooms.size > 0) {
       const currentAlarm = await this.ctx.storage.getAlarm();
       if (!currentAlarm) await this.ctx.storage.setAlarm(Date.now() + 1500);

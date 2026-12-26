@@ -13,9 +13,12 @@ let world,quickSort=false
 import {capturePlan,openingHint,meldLabel,label,rank,suit,view,plan,takePlan,commit,bot,deal} from './game.js'
 const $=q=>document.querySelector(q),root=$('main'),dlg=$('dialog'),toast=$('aside')
 const read=k=>JSON.parse(localStorage.getItem(k)||'null')
-let authToken=read('authToken'),cloudTimer=null
+const getCookie=n=>{const m=document.cookie.match(new RegExp('(?:^|; )'+n+'=([^;]*)'));return m?decodeURIComponent(m[1]):null}
+const setCookie=(n,v,days=30)=>{document.cookie=n+'='+encodeURIComponent(v)+'; path=/; max-age='+(v?days*86400:0)+'; samesite=lax'}
+let authToken=read('authToken')||getCookie('remi_auth'),cloudTimer=null
 function save(k,v){
  localStorage.setItem(k,JSON.stringify(v))
+ if(k==='authToken')setCookie('remi_auth',v||'')
  if(k==='profile'&&authToken){
   clearTimeout(cloudTimer)
   cloudTimer=setTimeout(()=>{
@@ -200,7 +203,7 @@ async function sync(op,extra,silent=false){
   offset=r.now-Date.now()
   if((r.game||!r.private)&&op==='poll'&&online?.v===r.v&&online.host===r.host&&online.members.length===r.members.length)return
   online=r;save('room',{token:r.token,code:r.code})
-  clearInterval(poll);poll=setInterval(()=>sync('poll'),r.private&&!r.game?330:900)
+  clearInterval(poll);poll=setInterval(()=>sync('poll'),r.private&&!r.game?140:900)
   if(r.game){watching=false;if(op!=='poll'||!state||state.phase==='end'||state.turn!==r.game.turn)dlg.close();render(r.game)}
   else if(r.private){
    if(r.spectate&&watching){renderSpectator(r.spectate);return}
@@ -357,7 +360,7 @@ async function action(a){
  else if(a==='authTab-register')openSignup('register')
  else if(a==='authTab-login')openSignup('login')
  else if(a==='logout'){
-  authToken=null;localStorage.removeItem('authToken');localStorage.removeItem('profile')
+  authToken=null;setCookie('remi_auth','',0);localStorage.removeItem('authToken');localStorage.removeItem('profile');localStorage.removeItem('room')
   user={name:'',avatar:0,rounds:0,skin:0,registered:false,playerId:'PLR-'+hex(3),houseCode:hex(3),coins:25,fruit:0,trees:{},cool:{},outfit:0,decor:[],outfits:[],wins:0,matchWins:0,cekiCatches:0,jokerCloses:0,questsDone:0,houseStyle:{wall:0,floor:0,rug:0},walls:[0],floors:[0],rugs:[0],skins:[0]}
   home();openSignup('login')
  }
@@ -454,23 +457,31 @@ document.addEventListener('keydown',e=>{
 })
 dlg.oncancel=e=>{if(!user.registered||online&&!state&&!online.private)e.preventDefault()}
 home()
+const code=new URLSearchParams(location.search).get('room')
 if(authToken){
+ setCookie('remi_auth',authToken)
+ localStorage.setItem('authToken',JSON.stringify(authToken))
  api('profile_get',{authToken}).then(d=>{
   if(d?.profile){
+   const changed=!user.registered||user.name!==d.profile.name||user.avatar!==d.profile.avatar
    user={...user,...d.profile}
    localStorage.setItem('profile',JSON.stringify(user))
-   refreshWallet()
-   const nm=$('.playerTab span');if(nm)nm.textContent=user.name
+   if(changed&&!state&&place<0)home()
+   else{refreshWallet();const nm=$('.playerTab span');if(nm)nm.textContent=user.name}
+   if(code&&/^[A-F0-9]{6}$/.test(code)){
+    history.replaceState(null,'','/')
+    visit(6);show('Undangan '+code,btn('room'+code,'Gabung meja','primary'))
+   }else if(read('room')&&!online){
+    sync('poll',{},true)
+   }
   }
  }).catch(e=>{
   if(e.message.includes('tidak valid')){
-   authToken=null;localStorage.removeItem('authToken')
-   user.registered=false;openSignup('login')
+   authToken=null;setCookie('remi_auth','',0);localStorage.removeItem('authToken')
+   if(!user.registered)openSignup('login')
   }
  })
-}
-const code=new URLSearchParams(location.search).get('room')
-if(code&&/^[A-F0-9]{6}$/.test(code)){
+}else if(code&&/^[A-F0-9]{6}$/.test(code)){
  history.replaceState(null,'','/')
  if(!user.registered){pendingInvite=code;openSignup()}
  else{visit(6);show('Undangan '+code,btn('room'+code,'Gabung meja','primary'))}

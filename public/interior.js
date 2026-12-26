@@ -327,8 +327,8 @@ export function room(root,index,user,interact,session){
   })
  }
  function tag(label,u,v,highlight=false){
-  const w=Math.max(66,Math.min(216,label.length*9.5+29))
-  rect(u-w/2,v-17,w,34,highlight?gold:ivory,14,ink,2.5);text(label,u,v,17)
+  const w=Math.max(46,Math.min(130,label.length*6.8+16))
+  rect(u-w/2,v-10,w,20,highlight?'#ffd66bee':'#fff9ebdd',10,ink,1.3);text(label,u,v,11.5)
  }
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
  function go(i){
@@ -425,11 +425,15 @@ export function room(root,index,user,interact,session){
   backdrop(t)
   const list=[],add=(z,f)=>list.push({z,f})
   function bubble(msgText,u,v){
-  const w=Math.max(82,Math.min(240,msgText.length*7.2+22))
-  const clamped=Math.max(w/2+10,Math.min(790-w/2,u))
-  rect(clamped-w/2,v-15,w,30,'#fffdf2',12,ink,2)
-  text(msgText,clamped,v,12.5,ink)
- }
+   const w=Math.max(64,Math.min(200,msgText.length*6.0+18)),h=24
+   const cx=Math.max(w/2+10,Math.min(790-w/2,u))
+   const tx=Math.max(cx-w/2+12,Math.min(cx+w/2-12,u))
+   rect(cx-w/2,v-h/2+2,w,h,'rgba(45,25,18,.16)',10,null)
+   rect(cx-w/2,v-h/2,w,h,'#fffef8',10,ink,1.4)
+   poly([tx-5,v+h/2-1,tx+5,v+h/2-1,tx,v+h/2+5],'#fffef8',null)
+   line([tx-5,v+h/2-0.5,tx,v+h/2+5,tx+5,v+h/2-0.5],ink,1.4)
+   text(msgText,cx,v,10.5,ink)
+  }
  const cafePairs=[
   {a:{name:'Cemong',x:148,y:428,avatar:3,dir:0},b:{name:'Milo',x:220,y:428,avatar:0,dir:Math.PI},lines:[['Es kopinya seger banget!','Iya, favoritku di sini~'],['Sore gini pas buat santai','Setuju, adem banget']]},
   {a:{name:'Poci',x:562,y:440,avatar:2,dir:0},b:{name:'Taro',x:636,y:440,avatar:1,dir:Math.PI},lines:[['Tadi hampir Ngebom haha','Untung masih selamat!'],['Habis ini ke Pos yuk?','Boleh, gaskeun!']]}
@@ -470,14 +474,24 @@ export function room(root,index,user,interact,session){
    const self=!privateRoom()||i===r().me,sitting=m.seated||self&&seat&&paused
    const seatIdx=m.seated?members.filter((x,k)=>k<i&&x.seated).length:-1
    const [u,v]=sitting&&seatIdx>=0&&seatIdx<spots.length?spots[seatIdx]:sitting?spots[Math.min(i,spots.length-1)]:self?[x,y]:[m.x,m.y]
-   const p=peers.get(i)||{x:u,y:v};peers.set(i,p)
-   const walking=self?moving:Math.hypot(u-p.x,v-p.y)>2
-   p.x+=(u-p.x)*(self||sitting?1:Math.min(1,dt*9));p.y+=(v-p.y)*(self||sitting?1:Math.min(1,dt*9))
+   const p=peers.get(i)||{x:u,y:v,dir:m.dir||-1.57,walkUntil:0};peers.set(i,p)
+   if(self||sitting){
+    p.x=u;p.y=v;p.dir=sitting?Math.atan2(350-v,341-u):dir
+   }else{
+    const distLeft=Math.hypot(u-p.x,v-p.y)
+    if(distLeft>1.2)p.walkUntil=t+180
+    const k=1-Math.exp(-10*dt)
+    p.x+=(u-p.x)*k;p.y+=(v-p.y)*k
+    let dd=(m.dir??p.dir)-p.dir
+    while(dd>Math.PI)dd-=Math.PI*2;while(dd<-Math.PI)dd+=Math.PI*2
+    p.dir+=dd*k
+   }
+   const walking=self?moving:(t<p.walkUntil)
    add(p.y,()=>{
-    drawActor(g,{x:p.x,y:p.y,dir:sitting?Math.atan2(350-v,341-u):self?dir:m.dir,moving:walking&&!sitting,sitting,time:t,avatar:m.avatar,outfit:m.outfit,id:'room'+i,scale:1.23})
-    if(privateRoom())tag(m.name.slice(0,12),p.x,p.y-115,self)
-    else text('▼',p.x,p.y-109,17,gold)
-    if(privateRoom()&&m.emote)bubble(m.emote,p.x,p.y-149)
+    drawActor(g,{x:p.x,y:p.y,dir:p.dir,moving:walking&&!sitting,sitting,time:t,avatar:m.avatar,outfit:m.outfit,id:'room'+i,scale:1.23})
+    if(privateRoom())tag(m.name.slice(0,12),p.x,p.y-106,self)
+    else text('▼',p.x,p.y-104,14,gold)
+    if(privateRoom()&&m.emote)bubble(m.emote,p.x,p.y-134)
    })
   })
   list.sort((a,b)=>a.z-b.z).forEach(o=>o.f())

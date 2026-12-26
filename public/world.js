@@ -439,6 +439,16 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
   blocks.push((x,y)=>dist(x-u,y-v)<12)
  }
  const mod=(n,m)=>((n%m)+m)%m
+ const comicBubble=(msg,cx,cy)=>{
+  const w=Math.max(64,Math.min(196,msg.length*5.8+18)),h=22
+  put(cx,cy,()=>{
+   box(-w/2,-h/2+2,w,h,'rgba(45,25,18,.15)',null,0,10)
+   box(-w/2,-h/2,w,h,'#fffef8',ink,1.3,10)
+   poly([-5,h/2-1,5,h/2-1,0,h/2+5],'#fffef8',null)
+   line([-5,h/2-0.5,0,h/2+5,5,h/2-0.5],ink,1.3)
+   text(msg,0,0,10.5,ink)
+  })
+ }
  const allCats=[]
  const hasListener=(px,pz,self)=>
   dist(x-px,y-pz)<155||
@@ -449,16 +459,13 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
    const open=windowFor(n).open
    if(person.inside!=null)return
    drawActor(ctx,{x:person.x,y:person.z,dir:person.dir,moving:true,time:t,scale:.96,avatar:n.avatar,id:'neighbour'+i})
-   put(person.x,person.z-98+Math.sin(t*.003+i)*2,()=>{
-    box(-38,-13,76,25,open?'#ffce68':cream,ink,1.8,10)
-    text(n.name+(open?' !':''),0,0,15,ink)
+   put(person.x,person.z-86+Math.sin(t*.003+i)*2,()=>{
+    const nw=Math.max(46,n.name.length*6.4+16)
+    box(-nw/2,-9,nw,18,open?'#ffd66bee':'#fff9ebdd',ink,1.2,9)
+    text(n.name+(open?' !':''),0,0,10.5,ink)
    })
    const chat=hasListener(person.x,person.z,person)?residentChatter(i,t/1000):''
-   if(chat)put(person.x,person.z-130,()=>{
-    const w=Math.max(82,Math.min(220,chat.length*6.8+22))
-    box(-w/2,-13,w,26,'#fffdf2',ink,1.6,11)
-    text(chat,0,0,12,ink)
-   })
+   if(chat)comicBubble(chat,person.x,person.z-114)
   }}
   objects.push(person);return person
  })
@@ -487,21 +494,16 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
     }
     cat.x=px;cat.z=pz
     drawActor(ctx,{x:px,y:pz,dir:d,moving,time:t,scale:.88,avatar:av,id:'vcat'+pi+'_'+side})
-    put(px,pz-88,()=>{
-     const nw=Math.max(54,name.length*7.2+18)
-     box(-nw/2,-11,nw,22,cream,ink,1.4,9)
-     text(name,0,0,12,ink)
+    put(px,pz-80,()=>{
+     const nw=Math.max(42,name.length*6.2+14)
+     box(-nw/2,-9,nw,18,'#fff9ebdd',ink,1.2,9)
+     text(name,0,0,10.5,ink)
     })
     const cyc=sec%10
     const talkIdx=mod(Math.floor(sec/10),pr.lines.length)
     const speaking=!moving&&(side?cyc>=5.6&&cyc<9.2:cyc>=1.0&&cyc<4.6)
     if(speaking&&hasListener(px,pz,cat)){
-     const msg=pr.lines[talkIdx][side]
-     put(px,pz-118,()=>{
-      const w=Math.max(82,Math.min(220,msg.length*6.8+22))
-      box(-w/2,-13,w,26,'#fffdf2',ink,1.6,11)
-      text(msg,0,0,11.5,ink)
-     })
+     comicBubble(pr.lines[talkIdx][side],px,pz-108)
     }
    }}
    allCats.push(cat);objects.push(cat)
