@@ -75,8 +75,10 @@ export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn
    <button class="score" data-a="scores" aria-label="Lihat tabel skor" title="Tabel skor">${icon('trophy')}<b>${p.score}<small> / 500</small></b><svg width="11" height="7" viewBox="0 0 11 7" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l4.5 4L10 1"/></svg></button>
    <div class="round">Ronde ${s.round} <time id="turnClock"></time></div>
    <div class="joker">Joker <b>${label(s.j-1).slice(0,-1)}</b></div>
-   <button class="icon" data-a="emoteMenu" aria-label="Sapa cepat" title="Sapa cepat">${icon('chat')}</button>
-   <button class="icon" data-a="help" aria-label="Cara main">${icon('help')}</button>
+   <div class="navRight">
+    <button class="icon" data-a="emoteMenu" aria-label="Sapa cepat" title="Sapa cepat">${icon('chat')}</button>
+    <button class="icon" data-a="help" aria-label="Cara main">${icon('help')}</button>
+   </div>
   </nav>
   <div class="rivals">${seats}</div>
   <div class="groups">${rivalGroups||stamp}</div>
@@ -87,7 +89,7 @@ export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn
   <div class="turnInfo">
    ${p.set?`<div class="myCeki" role="status" aria-label="Kamu sudah Ceki">${avatar(p.avatar)}<span class="cekiBadge">CEKI!</span></div>`: ''}
    <div class="status" aria-live="polite"><b>${mine?'<span class="yourTurn">Giliranmu</span>':''}${status}</b><small>${esc(hint&&mine?hint:s.note)}</small></div>
-   <div class="myPoints" aria-label="Ringkasan poin kartumu">${myPlus?`<b class="ptPlus">+${myPlus}</b> · `:''}<b class="ptMinus">−${myMinus}</b></div>
+   <div class="myPoints" aria-label="Ringkasan poin kartumu"><span>Kartumu</span>${myPlus?`<b class="ptPlus">+${myPlus}</b><span>·</span>`:''}<b class="ptMinus">−${myMinus}</b></div>
    ${emotes[s.me]?`<span class="myEmote">${esc(emotes[s.me])}</span>`:''}
   </div>
   <div class="myGroups" data-seat="${s.me}">${myGroups}</div>
