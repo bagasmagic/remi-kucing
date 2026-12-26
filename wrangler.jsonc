@@ -18,6 +18,13 @@
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["LobbyDO"] }
   ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "remi-kucing-db",
+      "database_id": "c088999a-c55c-4ae6-a2c9-e8a0b19fc2f2"
+    }
+  ],
   "observability": {
     "enabled": true,
     "traces": { "enabled": true }

@@ -104,3 +104,41 @@ test('Rumah permanen: kode tetap, owner rejoin tanpa duplikat, kapasitas nongkro
  // Cleanup room.
  for(const p of [host,g1,g2])await call({op:'leave',code:'AABBCC',token:p.token})
 })
+
+test('Akun Cloud: register, login, sync progres, duplicate/PIN salah ditolak, leaderboard',async()=>{
+ const reg=await call({op:'register',username:'KucingBoss',pin:'1234',avatar:2})
+ assert.ok(reg.authToken)
+ assert.match(reg.profile.playerId,/^PLR-[A-F0-9]{6}$/)
+ assert.match(reg.profile.houseCode,/^[A-F0-9]{6}$/)
+ assert.equal(reg.profile.avatar,2)
+
+ // Duplicate username rejected (case-insensitive)
+ await assert.rejects(()=>call({op:'register',username:'kucingboss',pin:'9999'}),/sudah dipakai/)
+
+ // Wrong PIN rejected
+ await assert.rejects(()=>call({op:'login',username:'KucingBoss',pin:'0000'}),/salah/)
+
+ // Save progress (coins, wins, houseStyle, decor)
+ const updated={...reg.profile,coins:450,wins:7,matchWins:2,decor:[1,3],houseStyle:{wall:2,floor:1,rug:3}}
+ const saved=await call({op:'profile_save',authToken:reg.authToken,profile:updated})
+ assert.equal(saved.ok,true)
+
+ // Login via Player ID from fresh device returns saved cloud progress
+ const logged=await call({op:'login',username:reg.profile.playerId,pin:'1234'})
+ assert.equal(logged.profile.coins,450)
+ assert.equal(logged.profile.wins,7)
+ assert.equal(logged.profile.matchWins,2)
+ assert.deepEqual(logged.profile.decor,[1,3])
+ assert.deepEqual(logged.profile.houseStyle,{wall:2,floor:1,rug:3})
+ // Server-owned IDs remain immutable
+ assert.equal(logged.profile.playerId,reg.profile.playerId)
+ assert.equal(logged.profile.houseCode,reg.profile.houseCode)
+
+ // profile_get returns latest
+ const fetched=await call({op:'profile_get',authToken:logged.authToken})
+ assert.equal(fetched.profile.coins,450)
+
+ // leaderboard includes the user
+ const lb=await call({op:'leaderboard'})
+ assert.ok(lb.list.some(p=>p.name==='KucingBoss'&&p.matchWins===2))
+})

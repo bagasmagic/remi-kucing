@@ -12,7 +12,17 @@ import {icon,coin,logo} from './hud.js'
 let world,quickSort=false
 import {capturePlan,openingHint,meldLabel,label,rank,suit,view,plan,takePlan,commit,bot,deal} from './game.js'
 const $=q=>document.querySelector(q),root=$('main'),dlg=$('dialog'),toast=$('aside')
-const read=k=>JSON.parse(localStorage.getItem(k)||'null'),save=(k,v)=>localStorage.setItem(k,JSON.stringify(v))
+const read=k=>JSON.parse(localStorage.getItem(k)||'null')
+let authToken=read('authToken'),cloudTimer=null
+function save(k,v){
+ localStorage.setItem(k,JSON.stringify(v))
+ if(k==='profile'&&authToken){
+  clearTimeout(cloudTimer)
+  cloudTimer=setTimeout(()=>{
+   api('profile_save',{authToken,profile:v}).catch(()=>{})
+  },600)
+ }
+}
 const hex=bytes=>Array.from(crypto.getRandomValues(new Uint8Array(bytes)),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()
 let picks=[],pendingInvite=null,watching=false
 const savedProfile=read('profile')
@@ -56,8 +66,13 @@ user={coins:25,fruit:0,trees:{},cool:{},outfit:0,decor:[],outfits:[],wins:0,matc
 user.houseStyle={wall:0,floor:0,rug:0,...(user.houseStyle||{})}
 user.walls=user.walls||[0];user.floors=user.floors||[0];user.rugs=user.rugs||[0]
 if(savedProfile&&needsId)save('profile',user)
-function openSignup(){
- dlg.innerHTML='<h2>Selamat datang di Remi Kucing</h2><p>Buat profil pemainmu dulu. ID Pemain dan Kode Rumah akan tersimpan otomatis.</p><div class="avatars">'+[0,1,2,3,4].map(i=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')+'</div><label>Nama<input id="name" maxlength="14" placeholder="Nama panggilanmu" value="'+esc(user.name)+'"></label><div style="background:#fff9eb;border:1px solid #d5b47c;border-radius:12px;padding:10px 12px;margin:10px 0"><small style="display:block">ID Pemain: <b>'+esc(user.playerId)+'</b></small><small style="display:block">Kode Rumah: <b>'+esc(user.houseCode)+'</b></small></div>'+btn('signup','Mulai bermain','primary wide')
+function openSignup(tab='register'){
+ const tabs='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 12px">'+btn('authTab-register','Daftar Baru',tab==='register'?'primary':'')+btn('authTab-login','Masuk Akun',tab==='login'?'primary':'')+'</div>'
+ if(tab==='login'){
+  dlg.innerHTML='<h2>Masuk Akun Cloud</h2><p>Lanjutkan progres, koin, rumah, dan ID Pemainmu dari perangkat mana saja.</p>'+tabs+'<label>Username atau ID Pemain<input id="loginId" maxlength="16" placeholder="Contoh: Bagas atau PLR-1A2B3C"></label><label>PIN / Password<input id="loginPin" type="password" maxlength="32" placeholder="Minimal 4 karakter"></label>'+btn('login','Masuk','primary wide')
+ }else{
+  dlg.innerHTML='<h2>Selamat datang di Remi Kucing</h2><p>Buat akun cloud agar progres, koin, dan Kode Rumah tersimpan permanen.</p>'+tabs+'<div class="avatars">'+[0,1,2,3,4].map(i=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')+'</div><label>Username (3–14 karakter)<input id="name" maxlength="14" placeholder="Nama panggilanmu" value="'+esc(user.name)+'"></label><label>PIN / Password<input id="pin" type="password" maxlength="32" placeholder="Minimal 4 karakter"></label>'+btn('signup','Buat Akun Cloud','primary wide')
+ }
  if(!dlg.open)dlg.showModal()
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -327,16 +342,41 @@ async function action(a){
   show('Mini Map Kampung',svg+'<small style="display:block;margin-bottom:6px">● <b style="color:#df4c55">Merah</b>: Kamu · ● <b style="color:#4f997f">Hijau</b>: Warga · Ketuk tujuan:</small><div class="stack">'+names.map((n,i)=>btn('go'+i,icon('map')+'<span>'+(i+1)+'. '+n+'</span>'+icon('arrow'),'option')).join('')+'</div>')
  }
  else if(a.startsWith('go')){const dest=+a.slice(2);dlg.close();if(place>=0&&!online){home();setTimeout(()=>world?.go(dest),60)}else world?.go(dest)}
- else if(a==='profile')show('Karakter','<div class="avatars">'+[0,1,2,3,4].map(i=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')+'</div><label>Nama<input id="name" maxlength="14" value="'+esc(user.name)+'"></label><div style="background:#fff9eb;border:1px solid #d5b47c;border-radius:12px;padding:10px 12px;margin:10px 0"><small style="display:block">ID Pemain: <b>'+esc(user.playerId)+'</b></small><small style="display:block">Kode Rumah: <b>'+esc(user.houseCode)+'</b></small></div>'+btn('copyHouse','Salin kode rumah','wide')+btn('save','Simpan','primary wide'))
+ else if(a==='profile')show('Karakter','<div class="avatars">'+[0,1,2,3,4].map(i=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')+'</div><label>Nama<input id="name" maxlength="14" value="'+esc(user.name)+'"></label><div style="background:#fff9eb;border:1px solid #d5b47c;border-radius:12px;padding:10px 12px;margin:10px 0"><small style="display:block">'+(authToken?'☁️ <b>Akun Cloud aktif</b>':'⚠️ Belum terhubung ke Cloud')+'</small><small style="display:block">ID Pemain: <b>'+esc(user.playerId)+'</b></small><small style="display:block">Kode Rumah: <b>'+esc(user.houseCode)+'</b></small></div>'+btn('copyHouse','Salin kode rumah','wide')+btn('save','Simpan','primary wide')+(authToken?btn('logout','Keluar Akun','wide'):btn('openCloud','Simpan ke Akun Cloud','wide'))+btn('leaderboard','Papan Peringkat','wide'))
+ else if(a==='openCloud')openSignup('register')
+ else if(a==='authTab-register')openSignup('register')
+ else if(a==='authTab-login')openSignup('login')
+ else if(a==='logout'){
+  authToken=null;localStorage.removeItem('authToken');localStorage.removeItem('profile')
+  user={name:'',avatar:0,rounds:0,skin:0,registered:false,playerId:'PLR-'+hex(3),houseCode:hex(3),coins:25,fruit:0,trees:{},cool:{},outfit:0,decor:[],outfits:[],wins:0,matchWins:0,cekiCatches:0,jokerCloses:0,questsDone:0,houseStyle:{wall:0,floor:0,rug:0},walls:[0],floors:[0],rugs:[0],skins:[0]}
+  home();openSignup('login')
+ }
+ else if(a==='leaderboard'){
+  const data=await api('leaderboard')
+  const rows=(data.list||[]).map((p,i)=>'<div class="merch"><b>'+(i+1)+'. '+esc(p.name)+'</b><small>🏆 '+p.matchWins+' · Menang '+p.wins+' · '+coin+p.coins+'</small></div>').join('')||'<p>Belum ada data pemain.</p>'
+  show('Papan Peringkat Kampung',rows)
+ }
  else if(a.startsWith('avatar')){$('.avatars .primary').classList.remove('primary');$('[data-a='+a+']').classList.add('primary')}
  else if(a==='signup'){
-  const name=$('#name').value.trim()
-  if(!name)return msg('Masukkan namamu dulu')
-  user.avatar=+$('.avatars .primary').dataset.a.at(-1)
-  user.name=name.slice(0,14)
-  user.registered=true
-  save('profile',user)
-  home()
+  const username=$('#name').value.trim(),pin=$('#pin')?.value||''
+  if(!username)return msg('Masukkan username dulu')
+  if(pin.length<4)return msg('PIN/Password minimal 4 karakter')
+  const av=+$('.avatars .primary').dataset.a.at(-1)
+  const data=await api('register',{username,pin,avatar:av,profile:{...user,avatar:av}})
+  authToken=data.authToken;save('authToken',authToken)
+  user={...user,...data.profile}
+  localStorage.setItem('profile',JSON.stringify(user))
+  home();msg('Akun Cloud siap! Progres tersimpan otomatis')
+  if(pendingInvite){const c=pendingInvite;pendingInvite=null;visit(6);show('Undangan '+c,btn('room'+c,'Gabung meja','primary'))}
+ }
+ else if(a==='login'){
+  const username=$('#loginId').value.trim(),pin=$('#loginPin').value
+  if(!username||!pin)return msg('Isi username/ID dan PIN dulu')
+  const data=await api('login',{username,pin})
+  authToken=data.authToken;save('authToken',authToken)
+  user={...user,...data.profile}
+  localStorage.setItem('profile',JSON.stringify(user))
+  home();msg('Selamat datang kembali, '+user.name+'!')
   if(pendingInvite){const c=pendingInvite;pendingInvite=null;visit(6);show('Undangan '+c,btn('room'+c,'Gabung meja','primary'))}
  }
  else if(a==='copyHouse'){try{await navigator.clipboard.writeText(location.origin+'/?room='+user.houseCode);msg('Kode rumah '+user.houseCode+' tersalin')}catch{msg('Kode rumah '+user.houseCode)}}
@@ -399,10 +439,26 @@ document.onclick=e=>{
 document.addEventListener('keydown',e=>{
  if(!dlg.open)return
  if(e.key==='Enter'&&e.target.id==='code')action('enter')
- if(e.key==='Enter'&&e.target.id==='name'&&!user.registered)action('signup')
+ if(e.key==='Enter'&&(e.target.id==='name'||e.target.id==='pin')&&!user.registered)action('signup')
+ if(e.key==='Enter'&&(e.target.id==='loginId'||e.target.id==='loginPin'))action('login')
 })
 dlg.oncancel=e=>{if(!user.registered||online&&!state&&!online.private)e.preventDefault()}
 home()
+if(authToken){
+ api('profile_get',{authToken}).then(d=>{
+  if(d?.profile){
+   user={...user,...d.profile}
+   localStorage.setItem('profile',JSON.stringify(user))
+   refreshWallet()
+   const nm=$('.playerTab span');if(nm)nm.textContent=user.name
+  }
+ }).catch(e=>{
+  if(e.message.includes('tidak valid')){
+   authToken=null;localStorage.removeItem('authToken')
+   user.registered=false;openSignup('login')
+  }
+ })
+}
 const code=new URLSearchParams(location.search).get('room')
 if(code&&/^[A-F0-9]{6}$/.test(code)){
  history.replaceState(null,'','/')

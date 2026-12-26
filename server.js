@@ -1,9 +1,12 @@
 ﻿import {networkInterfaces} from 'node:os'
 import http from 'node:http'
 import {readFile} from 'node:fs/promises'
-import {randomBytes} from 'node:crypto'
+import {randomBytes,pbkdf2 as pbkdf2Cb} from 'node:crypto'
+import {promisify} from 'node:util'
 import {deal,commit,view,spectatorView,bot,expireTurn} from './public/game.js'
-const rooms=new Map()
+const pbkdf2Async=promisify(pbkdf2Cb)
+const rooms=new Map(),users=new Map()
+const ACCOUNT_OPS=new Set(['register','login','profile_get','profile_save','leaderboard'])
 const MAX_HOUSE_GUESTS=8
 const cleanStyle=st=>({
  wall:Number.isInteger(st?.wall)&&st.wall>=0&&st.wall<=4?st.wall:0,
@@ -11,6 +14,81 @@ const cleanStyle=st=>({
  rug:Number.isInteger(st?.rug)&&st.rug>=0&&st.rug<=4?st.rug:0
 })
 const fail=m=>{throw Error(m)}
+async function hashPin(pin){
+ const salt=randomBytes(16)
+ const h=await pbkdf2Async(pin,salt,100000,32,'sha256')
+ return salt.toString('hex')+':'+h.toString('hex')
+}
+async function verifyPin(pin,stored){
+ const [saltHex,expected]=String(stored||'').split(':')
+ if(!saltHex||!expected)return false
+ const h=await pbkdf2Async(pin,Buffer.from(saltHex,'hex'),100000,32,'sha256')
+ return h.toString('hex')===expected
+}
+function sanitizeProfile(raw,base){
+ const num=(v,d=0)=>(Number.isFinite(Number(v))&&Number(v)>=0?Math.floor(Number(v)):d)
+ const arr=(v,def=[])=>(Array.isArray(v)?v.filter(x=>Number.isInteger(x)).slice(0,20):def)
+ return {
+  name:base.username,username:base.username,playerId:base.playerId,houseCode:base.houseCode,registered:true,
+  avatar:[0,1,2,3,4].includes(raw?.avatar)?raw.avatar:0,
+  outfit:[0,1,2,3,4].includes(raw?.outfit)?raw.outfit:0,
+  skin:[0,1,2,3,4].includes(raw?.skin)?raw.skin:0,
+  coins:num(raw?.coins,25),fruit:num(raw?.fruit,0),rounds:num(raw?.rounds,0),
+  wins:num(raw?.wins,0),matchWins:num(raw?.matchWins,0),cekiCatches:num(raw?.cekiCatches,0),
+  jokerCloses:num(raw?.jokerCloses,0),questsDone:num(raw?.questsDone,0),
+  houseReward:!!raw?.houseReward,
+  houseSize:[2,3,4,5].includes(raw?.houseSize)?raw.houseSize:3,
+  houseDecks:[1,2].includes(raw?.houseDecks)?raw.houseDecks:2,
+  decor:arr(raw?.decor,[]),outfits:arr(raw?.outfits,[]),skins:arr(raw?.skins,[0]),
+  walls:arr(raw?.walls,[0]),floors:arr(raw?.floors,[0]),rugs:arr(raw?.rugs,[0]),
+  houseStyle:cleanStyle(raw?.houseStyle),
+  trees:raw?.trees&&typeof raw.trees==='object'?raw.trees:{},
+  cool:raw?.cool&&typeof raw.cool==='object'?raw.cool:{},
+  quests:raw?.quests&&typeof raw.quests==='object'?raw.quests:{}
+ }
+}
+async function handleAccount(b){
+ const now=Date.now()
+ if(b.op==='register'){
+  const username=String(b.username||'').trim().replace(/\s+/g,' ')
+  const pin=String(b.pin||'')
+  if(username.length<3||username.length>14||!/^[a-zA-Z0-9_ -]+$/.test(username))fail('Username 3–14 karakter (huruf, angka, _, -)')
+  if(pin.length<4||pin.length>32)fail('PIN/Password minimal 4 karakter')
+  const lower=username.toLowerCase()
+  if([...users.values()].some(u=>u.usernameLower===lower))fail('Username sudah dipakai')
+  const playerId='PLR-'+randomBytes(3).toString('hex').toUpperCase()
+  const houseCode=randomBytes(3).toString('hex').toUpperCase()
+  const authToken=randomBytes(24).toString('hex')
+  const pinHash=await hashPin(pin)
+  const profile=sanitizeProfile({...(b.profile||{}),avatar:b.avatar??b.profile?.avatar},{username,playerId,houseCode})
+  users.set(authToken,{playerId,username,usernameLower:lower,pinHash,houseCode,profile,authToken,updatedAt:now})
+  return {authToken,profile}
+ }
+ if(b.op==='login'){
+  const key=String(b.username||'').trim().toLowerCase(),pin=String(b.pin||'')
+  if(!key||!pin)fail('Masukkan username/ID dan PIN')
+  const row=[...users.values()].find(u=>u.usernameLower===key||u.playerId.toLowerCase()===key)
+  if(!row||!(await verifyPin(pin,row.pinHash)))fail('Username/ID atau PIN salah')
+  return {authToken:row.authToken,profile:row.profile}
+ }
+ if(b.op==='profile_get'){
+  const row=users.get(String(b.authToken||''))
+  if(!row)fail('Sesi akun tidak valid')
+  return {profile:row.profile}
+ }
+ if(b.op==='profile_save'){
+  const row=users.get(String(b.authToken||''))
+  if(!row)fail('Sesi akun tidak valid')
+  row.profile=sanitizeProfile(b.profile||{},{username:row.username,playerId:row.playerId,houseCode:row.houseCode})
+  row.updatedAt=now
+  return {ok:true,updatedAt:now}
+ }
+ if(b.op==='leaderboard'){
+  const list=[...users.values()].map(u=>({name:u.profile.name,avatar:u.profile.avatar||0,wins:u.profile.wins||0,matchWins:u.profile.matchWins||0,coins:u.profile.coins||0}))
+   .sort((a,b)=>b.matchWins-a.matchWins||b.wins-a.wins||b.coins-a.coins).slice(0,10)
+  return {list}
+ }
+}
 function api(b){
  const now=Date.now()
  if(b.op==='list')return [...rooms.values()].filter(r=>!r.private&&!r.game&&r.members.length<r.size).map(r=>({code:r.code,name:r.members[0].name,size:r.size,n:r.members.length}))
@@ -134,9 +212,10 @@ export const server=http.createServer(async(req,res)=>{
   if(req.url==='/api'&&req.method==='POST'){
    if(req.headers['content-type']!=='application/json')fail('Format salah')
    let raw=''
-   for await(const chunk of req){raw+=chunk;if(raw.length>2048)fail('Terlalu besar')}
+   for await(const chunk of req){raw+=chunk;if(raw.length>16384)fail('Terlalu besar')}
    res.setHeader('Content-Type','application/json')
-   const result=api(JSON.parse(raw))
+   const parsed=JSON.parse(raw)
+   const result=ACCOUNT_OPS.has(parsed?.op)?await handleAccount(parsed):api(parsed)
    if(/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host)){
     const addr=Object.values(networkInterfaces()).flat().find(x=>x.family==='IPv4'&&!x.internal&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(x.address))
     if(addr)result.invite='http://'+addr.address+':'+server.address().port

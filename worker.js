@@ -359,6 +359,173 @@ export class LobbyDO extends DurableObject {
   }
 }
 
+const ACCOUNT_OPS = new Set(["register", "login", "profile_get", "profile_save", "leaderboard"]);
+const toHex = (buf) =>
+  Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+const fromHex = (h) =>
+  new Uint8Array((h.match(/.{2}/g) || []).map((b) => parseInt(b, 16)));
+async function pbkdf2(pin, saltBytes) {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(pin),
+    "PBKDF2",
+    false,
+    ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" },
+    key,
+    256
+  );
+  return toHex(bits);
+}
+async function hashPin(pin) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return toHex(salt) + ":" + (await pbkdf2(pin, salt));
+}
+async function verifyPin(pin, stored) {
+  const [saltHex, expected] = String(stored || "").split(":");
+  if (!saltHex || !expected) return false;
+  const got = await pbkdf2(pin, fromHex(saltHex));
+  if (got.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < got.length; i++) diff |= got.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+function sanitizeProfile(raw, base) {
+  const num = (v, d = 0) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.floor(Number(v)) : d);
+  const arr = (v, def = []) => (Array.isArray(v) ? v.filter((x) => Number.isInteger(x)).slice(0, 20) : def);
+  const hs = raw?.houseStyle || {};
+  return {
+    name: base.username,
+    username: base.username,
+    playerId: base.playerId,
+    houseCode: base.houseCode,
+    registered: true,
+    avatar: [0, 1, 2, 3, 4].includes(raw?.avatar) ? raw.avatar : 0,
+    outfit: [0, 1, 2, 3, 4].includes(raw?.outfit) ? raw.outfit : 0,
+    skin: [0, 1, 2, 3, 4].includes(raw?.skin) ? raw.skin : 0,
+    coins: num(raw?.coins, 25),
+    fruit: num(raw?.fruit, 0),
+    rounds: num(raw?.rounds, 0),
+    wins: num(raw?.wins, 0),
+    matchWins: num(raw?.matchWins, 0),
+    cekiCatches: num(raw?.cekiCatches, 0),
+    jokerCloses: num(raw?.jokerCloses, 0),
+    questsDone: num(raw?.questsDone, 0),
+    houseReward: !!raw?.houseReward,
+    houseSize: [2, 3, 4, 5].includes(raw?.houseSize) ? raw.houseSize : 3,
+    houseDecks: [1, 2].includes(raw?.houseDecks) ? raw.houseDecks : 2,
+    decor: arr(raw?.decor, []),
+    outfits: arr(raw?.outfits, []),
+    skins: arr(raw?.skins, [0]),
+    walls: arr(raw?.walls, [0]),
+    floors: arr(raw?.floors, [0]),
+    rugs: arr(raw?.rugs, [0]),
+    houseStyle: cleanStyle(hs),
+    trees: raw?.trees && typeof raw.trees === "object" ? raw.trees : {},
+    cool: raw?.cool && typeof raw.cool === "object" ? raw.cool : {},
+    quests: raw?.quests && typeof raw.quests === "object" ? raw.quests : {},
+  };
+}
+async function handleAccount(b, db) {
+  const now = Date.now();
+  if (b.op === "register") {
+    const username = String(b.username || "").trim().replace(/\s+/g, " ");
+    const pin = String(b.pin || "");
+    if (username.length < 3 || username.length > 14 || !/^[a-zA-Z0-9_ -]+$/.test(username))
+      fail("Username 3–14 karakter (huruf, angka, _, -)");
+    if (pin.length < 4 || pin.length > 32) fail("PIN/Password minimal 4 karakter");
+    const lower = username.toLowerCase();
+    const exists = await db
+      .prepare("SELECT player_id FROM users WHERE username_lower = ?")
+      .bind(lower)
+      .first();
+    if (exists) fail("Username sudah dipakai");
+    const playerId = "PLR-" + hex(3);
+    const houseCode = hex(3);
+    const authToken = hex(24).toLowerCase();
+    const pinHash = await hashPin(pin);
+    const profile = sanitizeProfile(
+      { ...(b.profile || {}), avatar: b.avatar ?? b.profile?.avatar },
+      { username, playerId, houseCode }
+    );
+    await db
+      .prepare(
+        "INSERT INTO users (player_id, username, username_lower, pin_hash, house_code, profile_json, auth_token, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+      )
+      .bind(playerId, username, lower, pinHash, houseCode, JSON.stringify(profile), authToken, now)
+      .run();
+    return { authToken, profile };
+  }
+  if (b.op === "login") {
+    const key = String(b.username || "").trim().toLowerCase();
+    const pin = String(b.pin || "");
+    if (!key || !pin) fail("Masukkan username/ID dan PIN");
+    const row = await db
+      .prepare(
+        "SELECT player_id, pin_hash, profile_json, auth_token FROM users WHERE username_lower = ? OR LOWER(player_id) = ?"
+      )
+      .bind(key, key)
+      .first();
+    if (!row || !(await verifyPin(pin, row.pin_hash))) fail("Username/ID atau PIN salah");
+    return { authToken: row.auth_token, profile: JSON.parse(row.profile_json) };
+  }
+  if (b.op === "profile_get") {
+    const tok = String(b.authToken || "");
+    if (!tok) fail("Sesi akun tidak valid");
+    const row = await db
+      .prepare("SELECT profile_json FROM users WHERE auth_token = ?")
+      .bind(tok)
+      .first();
+    if (!row) fail("Sesi akun tidak valid");
+    return { profile: JSON.parse(row.profile_json) };
+  }
+  if (b.op === "profile_save") {
+    const tok = String(b.authToken || "");
+    if (!tok) fail("Sesi akun tidak valid");
+    const row = await db
+      .prepare("SELECT player_id, username, house_code FROM users WHERE auth_token = ?")
+      .bind(tok)
+      .first();
+    if (!row) fail("Sesi akun tidak valid");
+    const profile = sanitizeProfile(b.profile || {}, {
+      username: row.username,
+      playerId: row.player_id,
+      houseCode: row.house_code,
+    });
+    await db
+      .prepare("UPDATE users SET profile_json = ?, updated_at = ? WHERE auth_token = ?")
+      .bind(JSON.stringify(profile), now, tok)
+      .run();
+    return { ok: true, updatedAt: now };
+  }
+  if (b.op === "leaderboard") {
+    const res = await db
+      .prepare("SELECT profile_json FROM users ORDER BY updated_at DESC LIMIT 50")
+      .all();
+    const list = (res.results || [])
+      .map((r) => {
+        try {
+          const p = JSON.parse(r.profile_json);
+          return {
+            name: p.name,
+            avatar: p.avatar || 0,
+            wins: p.wins || 0,
+            matchWins: p.matchWins || 0,
+            coins: p.coins || 0,
+          };
+        } catch {
+          return null;
+        }
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.matchWins - a.matchWins || b.wins - a.wins || b.coins - a.coins)
+      .slice(0, 10);
+    return { list };
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -367,8 +534,12 @@ export default {
         const ct = request.headers.get("content-type") || "";
         if (!ct.includes("application/json")) fail("Format salah");
         const raw = await request.text();
-        if (raw.length > 4096) fail("Terlalu besar");
-        const result = await env.LOBBY.getByName("main").handleApi(JSON.parse(raw));
+        if (raw.length > 16384) fail("Terlalu besar");
+        const body = JSON.parse(raw);
+        if (ACCOUNT_OPS.has(body?.op)) {
+          return Response.json(await handleAccount(body, env.DB));
+        }
+        const result = await env.LOBBY.getByName("main").handleApi(body);
         return Response.json(result);
       } catch (e) {
         return Response.json({ error: e.message }, { status: 400 });
