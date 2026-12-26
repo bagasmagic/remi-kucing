@@ -120,18 +120,46 @@ function body(c,n,pose,step,outfit,sitting){
   if(side)c.scale(.87,1)
   path('M-8 -39 Q-16 -30 -14 -13 Q0 -8 14 -13 Q16 -29 9 -39Z',coat)
   path('M-12 -18 Q0 -13 13 -18 L14 -13 Q1 -8 -14 -13Z',dark,null)
-  for(let k=-1;k<=1;k++)for(let j=0;j<2;j++){
-    const x=k*8+j*2,y=-24+j*5
-    if(outfit===2)path('M'+x+' '+y+' h6',null,accent,2)
-    else if(outfit===3)dot(x,y,2.4,1.4,accent)
-    else if(outfit===4)path('M'+x+' '+y+' l3 -3 l2 3',null,accent,1.7)
-    else if(n===1)dot(x,y,1.1,1.1,ivory)
-    else path('M'+x+' '+y+' l2 -2 l2 2 l-2 2 Z',ivory,null)
-  }
-  if(!back){
-    path('M-11 -35 L2 -24 L11 -35',accent,ink,1.2)
-    path('M-9 -32 L10 -13',null,ink,3.4)
-    path('M-9 -32 L10 -13',null,'#db9d58',1.6)
+  if(outfit===1){
+   // Jaket hoodie dengan resleting krem & saku depan
+   if(!back){
+    path('M-10 -37 Q0 -29 10 -37 Q13 -30 0 -27 Q-13 -30 -10 -37Z',dark,ink,1.1)
+    path('M0 -30 L0 -12',null,accent,2.2)
+    path('M-10 -20 h6 v5 h-6Z M4 -20 h6 v5 h-6Z',dark,ink,1)
+   }else{
+    path('M-9 -37 Q0 -26 9 -37 L7 -29 Q0 -23 -7 -29Z',dark,ink,1.1)
+   }
+  }else if(outfit===2){
+   // Kemeja lurik garis-garis horizontal tradisional & kancing
+   for(let y=-31;y<=-17;y+=4.5)path('M-13 '+y+' Q0 '+(y+2)+' 13 '+y,null,accent,1.7)
+   if(!back){
+    path('M-10 -36 L-1 -28 L-6 -24 L-12 -32Z M10 -36 L1 -28 L6 -24 L12 -32Z',ivory,ink,1.1)
+    for(let y=-26;y<=-16;y+=5)dot(0,y,1.3,1.3,ivory,ink,.8)
+   }
+  }else if(outfit===3){
+   // Sweater mint rajut dengan polkadot ceria & kerah putih
+   for(const [dx,dy] of [[-8,-29],[0,-25],[8,-29],[-5,-20],[5,-20]])dot(dx,dy,2.3,2.3,accent,ink,.6)
+   path('M-14 -16 Q0 -11 14 -16',null,ivory,2.4)
+   if(!back)path('M-9 -36 Q0 -30 9 -36 L7 -31 Q0 -26 -7 -31Z',ivory,ink,1.1)
+  }else if(outfit===4){
+   // Rompi songket ungu di atas kemeja gading dengan bros emas
+   if(!back){
+    path('M-4 -36 L4 -36 L5 -12 L-5 -12Z',ivory,ink,.9)
+    path('M-11 -35 L-3 -25 L-3 -13 M11 -35 L3 -25 L3 -13',null,accent,1.8)
+    dot(0,-27,3,3,accent,ink,.9)
+    path('M-11 -20 l3 -3 l3 3 l-3 3Z M5 -20 l3 -3 l3 3 l-3 3Z',accent,null)
+   }else{
+    path('M-9 -28 l9 -7 l9 7 l-9 7Z',null,accent,1.8)
+   }
+  }else{
+   // Kaos kasual dengan motif kecil & selempang
+   if(n===1){dot(-6,-24,1.5,1.5,ivory);dot(6,-24,1.5,1.5,ivory);dot(0,-19,1.5,1.5,ivory)}
+   else path('M-2 -25 l2 -3 l2 3 l-2 3Z',ivory,null)
+   if(!back){
+    path('M-10 -36 Q0 -28 10 -36',null,accent,2.2)
+    path('M-9 -32 L10 -13',null,ink,3.2)
+    path('M-9 -32 L10 -13',null,'#db9d58',1.5)
+   }
   }
   
   for(const k of [-1,1]){

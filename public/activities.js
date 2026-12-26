@@ -20,16 +20,17 @@ export function activities(user,{save,btn,show,msg,dlg,refresh,onStyleChange}){
    const rule=!got?unlockRules[k+'-'+i]:null
    const cur=rule?(user[rule.stat]||0):0
    const locked=rule&&cur<rule.min
-   const label=active?(k==='decor'?'Terpasang':'Dipakai'):got?'Pakai':locked?'🔒 '+rule.label+' ('+cur+'/'+rule.min+')':allowed?price+' koin':'Beli di toko'
-   return '<div class="merch">'+sample(k,i)+'<b>'+name+'</b>'+btn('purchase-'+k+'-'+i,label,active?'':'primary',active||!got&&(!allowed||locked||price>user.coins))+'</div>'
+   const label=active?(k==='decor'?'Terpasang':'Dipakai'):got?'Pakai':allowed?price+' koin':'Beli di toko'
+   const desc=locked?'<small class="merchReq">🔒 '+rule.label+' ('+cur+'/'+rule.min+')</small>':''
+   return '<div class="merch">'+sample(k,i)+'<div class="merchInfo"><b>'+name+'</b>'+desc+'</div>'+btn('purchase-'+k+'-'+i,label,active?'':'primary',active||!got&&(!allowed||locked||price>user.coins))+'</div>'
   }).join('')
   const title=({skin:'Galeri kartu',outfit:'Lemari baju',decor:'Isi rumah',wall:'Tembok rumah',floor:'Lantai rumah',rug:'Karpet & tirai'})[k]
-  show(title,wallet()+tabs+list+(k==='decor'&&!user.houseReward?btn('achievement','3 perabot · Klaim 60 koin','primary wide',user.decor.length<3):'')+(!allowed?'<small>Belanja baru di '+({skin:'Pos Ronda atau Minimarket',outfit:'Butik Pita',decor:'Griya Kayu',wall:'Griya Kayu',floor:'Griya Kayu',rug:'Griya Kayu'})[k]+'. Yang sudah dimiliki bisa dipasang kapan saja.</small>':''))
+  show(title,wallet()+tabs+list+(k==='decor'&&!user.houseReward?btn('achievement','3 perabot · Klaim 60 koin','primary wide',user.decor.length<3):'')+(!allowed?'<small>Belanja baru di '+({skin:'Pos Ronda atau Minimarket',outfit:'Butik',decor:'Griya Kayu',wall:'Griya Kayu',floor:'Griya Kayu',rug:'Griya Kayu'})[k]+'. Yang sudah dimiliki bisa dipasang kapan saja.</small>':''))
  }
  const earn=n=>{user.coins+=n;store();msg('+'+n+' koin')}
  function act(a,place){
   if(mg.act(a))return true
-  if(a==='sell')show('Kafe & Warung jeruk',wallet()+'<p>Satu jeruk bernilai 8 koin. Petik di pohon bertanda buah.</p>'+btn('sellAll','Jual semua · '+user.fruit*8+' koin','primary',!user.fruit))
+  if(a==='sell')show('Warung jeruk',wallet()+'<p>Satu jeruk bernilai 8 koin. Petik di pohon bertanda buah.</p>'+btn('sellAll','Jual semua · '+user.fruit*8+' koin','primary',!user.fruit))
   else if(a==='sellAll'){const n=user.fruit*8;user.fruit=0;dlg.close();earn(n)}
   else if(a==='task')mg.start(place)
   else if(a.startsWith('tab-')){

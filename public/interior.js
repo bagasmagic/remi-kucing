@@ -3,19 +3,21 @@ import {paint,tiles,rug} from './art.js'
 import {houseStyles} from './market.js'
 import {light,routine,residents,residentChatter,windowFor} from './stories.js'
 import {drawActor} from './actor.js'
-export const places=['Kafe & Warung','Pos Ronda','Rumahku','Minimarket','Butik Pita','Griya Kayu','Rumah Teman']
-const wall=['#f7cc8b','#ebbc7a','#f9dea7','#cbe4c9','#ffd3bf','#e1d4a1']
-const tones=['#b34a32','#236055','#3f7890','#288678','#bf5574','#755442']
+export const places=['Warung','Pos Ronda','Rumahku','Minimarket','Butik','Griya Kayu','Rumah Teman','Kafe']
+const wall=['#f7cc8b','#ebbc7a','#f9dea7','#cbe4c9','#ffd3bf','#e1d4a1','#f9dea7','#eed8be']
+const tones=['#b34a32','#236055','#3f7890','#288678','#bf5574','#755442','#3f7890','#6e4532']
 const stations=[
- [['Jual jeruk','sell'],['Racik kopi','task']],
+ [['Jual jeruk','sell'],['Bantu warung','task']],
  [['Duduk & main','sit'],['Galeri kartu','cards']],
  [['Duduk di karpet','sit'],['Koleksi rumah','decor']],
  [['Tantang Cimol','task'],['Galeri kartu','cards']],
  [['Lihat baju','shirts'],['Pilah kain','task']],
- [['Perabot','furnish'],['Susun peti','task']]
+ [['Perabot','furnish'],['Susun peti','task']],
+ [['Kode undangan','join'],['Kembali','outside']],
+ [['Racik kopi','task'],['Santai','sitCafe']]
 ]
 const ink='#4a302a',ivory='#fff4cf',gold='#ffca5f'
-export function room(root,index,user,interact,session){
+export function room(root,index,user,interact,session,hasMission=()=>false){
  const r=()=>session(),privateRoom=()=>!!r()?.private
  const c=document.createElement('canvas'),g=c.getContext('2d')
  c.width=1600;c.height=1140;c.style.touchAction='none'
@@ -36,7 +38,7 @@ export function room(root,index,user,interact,session){
  let x=r()?.members[r()?.me]?.x??400,y=478,dir=-1.57,goal,drag=null,keys=new Set(),raf,last=performance.now(),seat=false
  const peers=new Map()
  const desk=actions[0]
- const atExit=()=>Math.abs(x-400)<=105&&y>=(house?449:485)
+ const atExit=()=>Math.abs(x-400)<=68&&y>=(house?468:488)
  function obstacle(u,v){
   if(v<215||v>495||u<project(100,v)+28||u>project(700,v)-28)return true
   if(!play&&u>510&&u<700&&v>280&&v<380)return true
@@ -100,7 +102,9 @@ export function room(root,index,user,interact,session){
   poly([x+5,157,x+127,157,x+58+beam,267,x-61+beam,267],'#fffbb346',null)
  }
  function shelf(x,y,kind){
+  oval(x+74,y+140,76,9,'#3f201438',null)
   box(x,y,136,137,'#995c43')
+  for(const fx of [x+6,x+118])rect(fx,y+134,12,7,'#5c3526',2)
   for(let j=0;j<3;j++){
    rect(x+6,y+6+j*43,124,36,'#603f33')
    for(let k=0;k<6;k++){
@@ -114,13 +118,15 @@ export function room(root,index,user,interact,session){
      oval(a+7,b-h+9,3,3,tone,null)
      line([a+2,b-h+2,a+12,b-h+2],ivory,1)
      line([a+3,b-3,a+12,b-3],ink,1)
-     if(kind===0)rect(a+3,b-h-5,9,5,'#f0b252')
+     if(kind===0||kind===7)rect(a+3,b-h-5,9,5,'#f0b252')
     }
    }
    rect(x+1,y+41+j*43,135,6,'#d1905a',1)
   }
  }
  function cabinet(x,y,w){
+  oval(x+w/2,y+39,w*.53,8,'#3f201440',null)
+  for(const fx of [x+6,x+w-16])rect(fx,y+34,10,7,'#5c3526',2)
   rect(x,y,w,37,'#985739')
   for(let k=0;k<2;k++){
    const u=x+5+k*(w/2-2)
@@ -145,8 +151,8 @@ export function room(root,index,user,interact,session){
   rect(0,0,800,440,night?'#344367':'#a6dcdb',0,null)
   oval(596,57,27,27,night?'#fff4c4':'#fff3ab',null)
   for(let i=0;i<10;i++)oval(i*96,172,99,66+Math.sin(i*5)*32,night?'#243d54':'#77ac89',null)
-  for(let i=0;i<22;i++)oval(i*39,198,44,62+Math.sin(i*4)*19,night?'#213d43':'#49846a',null)
   for(const x of [18,621])paint(g,1,x,25,138,187)
+  for(let i=0;i<22;i++)oval(i*39,198,44,62+Math.sin(i*4)*19,night?'#213d43':'#49846a',null)
   for(let x=110;x<=690;x+=29)rect(x,147,11,58,'#b26f44',1)
   for(const v of [140,188])rect(100,v,600,14,'#e0a264')
   for(const x of [87,687])rect(x,0,26,206,'#925234')
@@ -173,8 +179,19 @@ export function room(root,index,user,interact,session){
    rect(100,181,600,23,house?ws[4]:'#8e5339')
   }
   g.save();if(house&&fs[2]!=='none')g.filter=fs[2]
-  poly([100,204,700,204,project(700,574),574,project(100,574),574],wood)
+  poly([100,204,700,204,project(700,574),574,project(100,574),574],index===3?'#e3ecd9':wood)
   g.restore()
+  if(index===3){
+   // Symmetric checkered floor tiles centered at x = 400
+   for(let rIdx=0;rIdx<9;rIdx++){
+    const v0=204+rIdx*42,v1=Math.min(574,v0+42)
+    for(let cIdx=0;cIdx<6;cIdx++){
+     if((rIdx+cIdx)%2===0)continue
+     const u0=100+cIdx*100,u1=u0+100
+     poly([project(u0,v0),v0,project(u1,v0),v0,project(u1,v1),v1,project(u0,v1),v1],'#c5dcc088',null)
+    }
+   }
+  }
   for(let v=204,d=33;v<570;v+=d,d+=3)line([project(100,v),v,project(700,v),v],'#502d2055',1.6)
   for(const side of [0,1]){
    g.save();if(side){g.translate(800,0);g.scale(-1,1)}
@@ -191,7 +208,7 @@ export function room(root,index,user,interact,session){
    g.restore()
   }
   function projectY(a){return 204+(100-a)*650/300}
-  if(!pos)windowPane(327,t)
+  if(!pos)windowPane(330.5,t)
   if(play){
    g.save();if(house)g.filter=rs[3]
    g.drawImage(mat,0,0,800,570);g.restore()
@@ -211,9 +228,9 @@ export function room(root,index,user,interact,session){
      line([a,85,a,96])
      poly([a-8,96,a-22,108,a-13,122,a-11,118,a-12,151,a+12,151,a+11,118,a+16,122,a+22,108,a+8,96,a,104],['#e77165','#6ba985','#8058a9'][i])
     }
-   }else if(index===0){
+   }else if(index===7){
     cabinet(520,166,144)
-    rect(549,86,92,75,'#b24938',6);rect(563,107,63,40,'#3d3131')
+    rect(549,86,92,75,'#6b3f2b',6);rect(563,107,63,40,'#3d3131')
     for(const a of [571,602]){
      oval(a+18,138,8,6,ivory);rect(a,127,20,19,ivory,5);rect(a+7,106,6,12,ink)
      oval(a+10,128,9,3,'#693e2a');line([a+10,118,a+10,127],'#c09157',2)
@@ -221,7 +238,7 @@ export function room(root,index,user,interact,session){
     line([557,152,632,152],gold,3)
     for(let j=0;j<3;j++)oval(559+29*j,96,4,4,gold)
     for(let k=0;k<4;k++)oval(584+Math.sin(t*.004+k)*5,78-k*9,4,7,'#fffbd4aa',null)
-   }else shelf(527,65,index)
+   }else shelf(index===3?537:527,65,index)
   }else{
    if(!decor().includes(2))flower(161,224)
    if(!decor().includes(1))windowPane(526,t)
@@ -232,7 +249,7 @@ export function room(root,index,user,interact,session){
    oval(a,76,12,14,'#fff5af');poly([a-25,74,a-12,54,a+12,54,a+25,74],tone)
   }
   
-  rect(312,498,176,47,atExit()?gold:'#935238',6);text(atExit()&&isFine?'E  ·  Keluar':'Keluar',400,521,19,atExit()?ink:ivory)
+  rect(354,518,92,30,atExit()?gold:'#935238',8,ink,2);text(atExit()&&isFine?'E · Keluar':'Keluar',400,533,13.5,atExit()?ink:ivory)
  }
  function displayStand(t){
   cabinet(531,321,146)
@@ -244,6 +261,18 @@ export function room(root,index,user,interact,session){
     rect(x-2,261,38,9,tone)
     line([x+5,274,x+5,291],ivory,2)
    }
+  }else if(index===7){
+   // Etalase kaca kue & croissant hangat di Kafe
+   rect(541,269,80,46,'#d8eff288',14,ink,1.8)
+   rect(545,303,72,10,'#e8b878',3,ink,1.2)
+   for(let k=0;k<3;k++){
+    oval(558+k*23,296,9,6,'#e29b45',ink,1.4)
+    line([554+k*23,295,562+k*23,295],'#ffe1a6',1.5)
+   }
+   oval(648,300,12,12,ivory,ink,1.6)
+   rect(632,291,18,22,ivory,4,ink,1.6)
+   oval(641,293,8,3,'#6b3d28',null)
+   line([548,277,564,277],'#ffffffcc',2)
   }else if(index===4){
    for(let j=0;j<5;j++){
     rect(545,305-j*10,61,10,[tone,gold,'#6aa791',ivory,'#82649c'][j],5)
@@ -384,7 +413,7 @@ export function room(root,index,user,interact,session){
   const i=actions.findIndex((a,j)=>j===0&&Math.abs(u-a.x)<110&&v>=a.y-70&&v<=a.y+45)
   if(!play&&u>515&&u<696&&v>249&&v<366)go(1)
   else if(i>=0)go(i)
-  else if(v>490&&Math.abs(u-400)<105)go(-1)
+  else if(v>512&&Math.abs(u-400)<52)go(-1)
   else navigate({x:clamp(u,86,714),y:clamp(v,216,490)})
  }
  c.onpointerup=endDrag
@@ -441,7 +470,7 @@ export function room(root,index,user,interact,session){
  const posPairs=[
   {a:{name:'Bubu',x:220,y:428,avatar:2,dir:0},b:{name:'Susu',x:294,y:428,avatar:1,dir:Math.PI},lines:[['Siapa yang udah Ceki nih?','Jangan lupa umumkan ya!'],['Awas Joker ngunci sampah','Aman, aku udah siap']]}
  ]
- const activePairs=privateRoom()?[]:index===0?cafePairs:index===1?posPairs:[]
+ const activePairs=privateRoom()?[]:index===7?cafePairs:index===1?posPairs:[]
  const indoorListener=(px,py,self)=>
   Math.hypot(x-px,y-py)<180||
   locals.some(l=>l!==self&&Math.hypot(l.x-px,l.y-py)<180)||
@@ -458,7 +487,7 @@ export function room(root,index,user,interact,session){
    const cyc=sec%10,talkIdx=Math.floor(sec/10)%pr.lines.length
    ;[pr.a,pr.b].forEach((c,side)=>{
     add(c.y,()=>{
-     drawActor(g,{x:c.x,y:c.y,dir:c.dir,time:t,moving:false,sitting:true,avatar:c.avatar,scale:1.02,id:'reg'+pi+'_'+side})
+     drawActor(g,{x:c.x,y:c.y,dir:c.dir,time:t,moving:false,sitting:true,avatar:c.avatar,scale:1.05,id:'reg'+pi+'_'+side})
      tag(c.name,c.x,c.y-88,false)
      const speaking=side?cyc>=5.4&&cyc<9.0:cyc>=0.8&&cyc<4.4
      if(speaking)bubble(pr.lines[talkIdx][side],c.x,c.y-120)
@@ -488,13 +517,19 @@ export function room(root,index,user,interact,session){
    }
    const walking=self?moving:(t<p.walkUntil)
    add(p.y,()=>{
-    drawActor(g,{x:p.x,y:p.y,dir:p.dir,moving:walking&&!sitting,sitting,time:t,avatar:m.avatar,outfit:m.outfit,id:'room'+i,scale:1.23})
-    if(privateRoom())tag(m.name.slice(0,12),p.x,p.y-106,self)
-    else text('▼',p.x,p.y-104,14,gold)
-    if(privateRoom()&&m.emote)bubble(m.emote,p.x,p.y-134)
+    drawActor(g,{x:p.x,y:p.y,dir:p.dir,moving:walking&&!sitting,sitting,time:t,avatar:m.avatar,outfit:m.outfit,id:'room'+i,scale:1.10})
+    if(privateRoom())tag(m.name.slice(0,12),p.x,p.y-96,self)
+    else text('▼',p.x,p.y-96,13,gold)
+    if(privateRoom()&&m.emote)bubble(m.emote,p.x,p.y-124)
    })
   })
   list.sort((a,b)=>a.z-b.z).forEach(o=>o.f())
+  if(!privateRoom()&&hasMission(index)){
+   const mx=index===7?245:604,my=242+Math.sin(t*.006)*5
+   oval(mx,my+2,15,15,'rgba(45,25,18,.22)',null)
+   oval(mx,my,15,15,'#ffcf48',ink,2.2)
+   text('!',mx,my+1,19,ink)
+  }
   const shade=light().dark
   if(shade)rect(0,0,800,570,'rgba(38,25,60,'+shade*.23+')',0,null)
   if(drag?.active){

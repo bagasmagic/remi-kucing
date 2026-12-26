@@ -1,4 +1,5 @@
 import {portrait} from './actor.js'
+import {motif} from './market.js'
 
 const bases=[
  {name:'Kopi',col:'#6b3e2e',cap:'#e8c89e'},
@@ -61,11 +62,11 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
   clear();dlg.close();msg(note||'Yah, gagal! Coba lagi yuk')
  }
 
- // 1. KAFE & WARUNG — BARISTA RUSH (25s real-time)
- function startBarista(){
-  const [title,,pay]=tasks[0]
+ // 1. WARUNG / KAFE — BARISTA RUSH (25s real-time)
+ function startBarista(taskIdx=0){
+  const [title,,pay]=tasks[taskIdx]
   const nextOrder=()=>({base:Math.floor(Math.random()*4),top:Math.floor(Math.random()*4),av:Math.floor(Math.random()*5),pat:100})
-  cur={i:0,time:25,served:0,combo:0,pickBase:null,order:nextOrder()}
+  cur={i:taskIdx,time:25,served:0,combo:0,pickBase:null,order:nextOrder()}
   const me=cur
   function paint(){
    if(cur!==me)return
@@ -86,7 +87,7 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
    if(me.time<=0){
     if(me.served>=3){
      const bonus=Math.min(10,(me.served-3)*2)
-     finish(0,bonus,'Mantap! '+me.served+' gelas disajikan · +'+(pay+bonus)+' koin')
+     finish(me.i,bonus,'Mantap! '+me.served+' gelas disajikan · +'+(pay+bonus)+' koin')
     }else fail('Baru '+me.served+'/3 gelas. Yuk coba lagi!')
     return
    }
@@ -111,7 +112,7 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
    const grid='<div class="mgFlipGrid">'+me.cards.map((c,idx)=>{
     if(c.done)return '<button class="mgCard ok'+(c.red?' red':'')+'" disabled>'+c.label+'</button>'
     if(c.open)return '<button class="mgCard lit'+(c.red?' red':'')+'" disabled>'+c.label+'</button>'
-    return btn('mflip'+idx,'✦','mgBackCard')
+    return btn('mflip'+idx,'','mgBackCard" style="background:'+motif(user.skin)+'')
    }).join('')+'</div>'
    show(title+' · +'+pay,head+grid)
   }
@@ -343,7 +344,7 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
   const left=user.cool[i]-Date.now()
   if(left>0){msg('Pesanan baru dalam '+Math.ceil(left/1000)+' detik');return}
   clear()
-  if(i===0)startBarista()
+  if(i===0||i===7)startBarista(i)
   else if(i===3)startMemory()
   else if(i===4)startConveyor()
   else if(i===5)startStacker()
@@ -351,12 +352,12 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
 
  function act(a){
   if(a==='mgDrop'&&cur?.i===5){cur.drop();return true}
-  if(a.startsWith('mgBase')&&cur?.i===0){cur.pickBase=+a.slice(6);cur.paint();return true}
-  if(a.startsWith('mgTop')&&cur?.i===0&&cur.pickBase!=null){
+  if(a.startsWith('mgBase')&&(cur?.i===0||cur?.i===7)){cur.pickBase=+a.slice(6);cur.paint();return true}
+  if(a.startsWith('mgTop')&&(cur?.i===0||cur?.i===7)&&cur.pickBase!=null){
    const t=+a.slice(5)
    if(cur.pickBase===cur.order.base&&t===cur.order.top){
     cur.served++;cur.combo++;cur.order=cur.nextOrder();cur.pickBase=null
-    if(cur.served>=6){finish(0,10,'Luar biasa! 6 gelas super cepat · +'+(tasks[0][2]+10)+' koin');return true}
+    if(cur.served>=6){finish(cur.i,10,'Luar biasa! 6 gelas super cepat · +'+(tasks[cur.i][2]+10)+' koin');return true}
     cur.paint()
    }else{
     cur.combo=0;cur.pickBase=null;msg('Racikan salah! Combo reset');cur.paint()

@@ -5,16 +5,17 @@ import {drawActor} from './actor.js'
 const ink='#493638', umber='#865340', sand='#f3cb94', cream='#fff1c9'
 const pi=Math.PI,TAU=pi*2,dist=Math.hypot,clamp=(n,a,b)=>Math.max(a,Math.min(n,b))
 export const sites=[
- {x:-731,y:-46,w:232,h:129,title:'Kafe & Warung',side:1},
+ {x:-731,y:-46,w:232,h:129,title:'Warung',side:1},
  {x:-10,y:-104,w:256,h:118,title:'Pos Ronda',side:-1},
  {x:596,y:466,w:230,h:154,title:'Rumahku',side:1},
  {x:764,y:-191,w:244,h:155,title:'Minimarket',side:-1},
- {x:-496,y:-442,w:254,h:148,title:'Butik Pita',side:1},
+ {x:-496,y:-442,w:254,h:148,title:'Butik',side:1},
  {x:352,y:-435,w:262,h:144,title:'Griya Kayu',side:1},
- {x:-816,y:438,w:250,h:144,title:'Rumah Teman',side:1}
+ {x:-816,y:438,w:250,h:144,title:'Rumah Teman',side:1},
+ {x:185,y:495,w:224,h:126,title:'Kafe',side:1}
 ]
 let saved=null
-export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
+export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMission=()=>false}){
  const canvas=document.createElement('canvas'),screen=canvas.getContext('2d')
  canvas.setAttribute('aria-label','Kampung. Jalan dengan tombol panah atau WASD, tekan E di dekat bangunan.')
  canvas.tabIndex=0;container.replaceChildren(canvas)
@@ -86,7 +87,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
   const friend=i===6
   if(friend)i=2
   let a=w/2
-  const wall=['#f5bc79','#c08154','#f9c780','#fff0ce','#ed9e9b','#92b8a0'][i]
+  const wall=['#f5bc79','#c08154','#f9c780','#fff0ce','#ed9e9b','#92b8a0','#f9c780','#eed8be'][i]
   ctx.save()
   box(-a,-h,w,h,friend?'#9dc8bc':wall)
   for(let j=0;j<2;j++)box(j?a-10:-a,-h,10,h,'#975537')
@@ -113,16 +114,32 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
    poly([-38,-57,-28,-68,53,-68,43,-57],'#569373')
    for(let j=0;j<6;j++)box(-10+rand()*20,-66+rand()*5,6,4,'#fff9e0','#672c2e',.7)
    for(let x of [-30,36])box(x,-74,8,12,cream,umber,1,2)
-  }else if(i===0){
-   box(-a+11,-107,w-22,68,'#604038')
-   for(let r=0;r<2;r++)for(let j=0;j<14;j++){
-    let x=-a+19+j*14,y=-100+25*r
-    box(x,y,11,19,choice(['#da533c','#f7b450','#549794','#e0a271']),ink,1,2)
-    box(x,y+6,11,7,cream,null)
+  }else if(i===0||i===7){
+   if(i===7){
+    // Facade Kafe: jendela kaca hangat + meja kecil luar + papan cangkir
+    box(-a+12,-104,w-24,66,'#fff4cf',ink,2,6)
+    for(let j=0;j<2;j++){
+     box(-a+18+j*96,-98,86,54,'#f8d89c',ink,1.5,4)
+     line([-a+28+j*96,-54,-a+52+j*96,-88],'#fffdf5aa',2.4)
+    }
+    box(-a+6,-58,w-12,44,'#6e4532')
+    for(let j=0;j<10;j++)line([-a+16+j*19,-18,-a+16+j*19,-54],'#4a2c1e',1.2)
+    box(-a,-63,w,11,'#d9a566')
+    for(let j=0;j<3;j++){
+     oval(-56+j*32,-73,7,6,cream,ink,1.2)
+     oval(-56+j*32,-76,6,2.5,'#6b3d28',null)
+    }
+   }else{
+    box(-a+11,-107,w-22,68,'#604038')
+    for(let r=0;r<2;r++)for(let j=0;j<14;j++){
+     let x=-a+19+j*14,y=-100+25*r
+     box(x,y,11,19,choice(['#da533c','#f7b450','#549794','#e0a271']),ink,1,2)
+     box(x,y+6,11,7,cream,null)
+    }
+    box(-a+6,-58,w-12,44,'#559788')
+    for(let j=0;j<14;j++)line([-a+14+j*15,-18,-a+14+j*15,-55],'#365a54',1)
+    box(-a,-63,w,11,'#cd794d')
    }
-   box(-a+6,-58,w-12,44,'#559788')
-   for(let j=0;j<14;j++)line([-a+14+j*15,-18,-a+14+j*15,-55],'#365a54',1)
-   box(-a,-63,w,11,'#cd794d')
    for(let j=0;j<4;j++){
     box(-95+j*27,-86,22,24,['#fcc268','#e29b64','#f3dbb4','#e87448'][j],ink,1.5,5)
     box(-94+j*27,-89,20,6,'#fff4cc',ink,1.3,2)
@@ -157,7 +174,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
   // Bent clay tiles and hand-painted ridge caps.
   const e=-h+9,b=-a-18,t=a+18
   if(i!==3){
-   const roof=['#c55639','#ab4e37','#bd5937','#20746b','#a6496e','#327669'][i]
+   const roof=['#c55639','#ab4e37','#bd5937','#20746b','#a6496e','#327669','#bd5937','#6e4532'][i]
    poly([b,e,t,e,t-38,e-121,b+38,e-121],roof)
    ctx.save()
    poly([b,e,t,e,t-38,e-121,b+38,e-121],ctx.createPattern(tiles[3],'repeat'))
@@ -174,17 +191,17 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
    box(b,e+7,t-b,8,'#de533d')
   }
   box(b,e,t-b,12,'#8e4e37')
-  if(i===0){
+  if(i===0||i===7){
    for(let j=0;j<14;j++){
-    const x=b+(t-b)*j/14,c=j%2?cream:'#ec5540'
+    const x=b+(t-b)*j/14,c=j%2?cream:(i===7?'#5c8d7a':'#ec5540')
     poly([x,e+5,x+19,e+5,x+19,e+32,x,e+32],c,ink,1.2)
     box(x,e+31,19,11,c,ink,1.3,5)
    }
   }
-  const sw=[142,172,168,177,168,176][i],sy=e-(i===3?18:40)
+  const sw=[142,172,168,177,168,176,168,142][i],sy=e-(i===3?18:40)
   box(-sw/2+3,sy+6,sw,41,'#402923',ink,2,7)
   box(-sw/2,sy,sw,41,cream,ink,2.8,6)
-  box(-sw/2+4,sy+4,sw-8,33,['#8a4730','#265c51','#964b3a','#23696c','#934360','#315b51'][i],null,0,4)
+  box(-sw/2+4,sy+4,sw-8,33,['#8a4730','#265c51','#964b3a','#23696c','#934360','#315b51','#964b3a','#5a3929'][i],null,0,4)
   text(title,0,sy+21,i===2?23:25)
   for(let x of [-sw/2+9,sw/2-9])oval(x,sy+21,2,2,'#ffc671',null)
   if(i===1){
@@ -315,6 +332,15 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
    const u=x-b.x,v=y-b.y
    return v<7&&v>-127&&Math.abs(u)<b.w/2+13
   })
+  objects.push({x:b.x,z:b.y+1200,draw(t){
+   if(!hasMission(i))return
+   const by=b.y-b.h-145+Math.sin(t*.006+i)*6
+   put(b.x,by,()=>{
+    oval(0,3,17,17,'rgba(45,25,18,.22)',null)
+    oval(0,0,17,17,'#ffcf48',ink,2.4)
+    text('!',0,1,22,ink)
+   })
+  }})
  })
  for(const [x,y,p,s] of [
   [-592,-62,1],[-302,-210],[-205,-187,1],[-230,-115,0,.76],[147,-259,1],
@@ -322,7 +348,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
   [739,179],[845,487,1],[153,390,0,.78],[234,364,0,.57],[-90,363,1],
   [-587,381],[-49,-391],[-569,-366,1],[560,-376],[-661,14,0,.76]
  ])tree(x,y,p,s)
- for(const [u,v] of [[-1144,-210],[-806,-618],[-315,-329],[1120,97],[201,524],[-1068,326]]){
+ for(const [u,v] of [[-1144,-210],[-806,-618],[-315,-329],[1120,97],[-1068,326]]){
   for(let k=0;k<4;k++)tree(u+75*(k%2),v+90*Math.floor(k/2),k===3,.69)
  }
  for(let j=0;j<21;j++){
@@ -458,7 +484,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
   const person={x:0,z:0,draw(t){
    const open=windowFor(n).open
    if(person.inside!=null)return
-   drawActor(ctx,{x:person.x,y:person.z,dir:person.dir,moving:true,time:t,scale:.96,avatar:n.avatar,id:'neighbour'+i})
+   drawActor(ctx,{x:person.x,y:person.z,dir:person.dir,moving:true,time:t,scale:1.0,avatar:n.avatar,id:'neighbour'+i})
    put(person.x,person.z-86+Math.sin(t*.003+i)*2,()=>{
     const nw=Math.max(46,n.name.length*6.4+16)
     box(-nw/2,-9,nw,18,open?'#ffd66bee':'#fff9ebdd',ink,1.2,9)
@@ -493,7 +519,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
      d=side?Math.PI:0
     }
     cat.x=px;cat.z=pz
-    drawActor(ctx,{x:px,y:pz,dir:d,moving,time:t,scale:.88,avatar:av,id:'vcat'+pi+'_'+side})
+    drawActor(ctx,{x:px,y:pz,dir:d,moving,time:t,scale:.96,avatar:av,id:'vcat'+pi+'_'+side})
     put(px,pz-80,()=>{
      const nw=Math.max(42,name.length*6.2+14)
      box(-nw/2,-9,nw,18,'#fff9ebdd',ink,1.2,9)
@@ -665,7 +691,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady}){
   cx+=(tx-cx)*smooth;cy+=(ty-cy)*smooth
  }
  const hero={x,z:y,draw(t){
-  drawActor(ctx,{x,y,dir,moving:walk,time:t,avatar,outfit,id:'me',scale:1.15})
+  drawActor(ctx,{x,y,dir,moving:walk,time:t,avatar,outfit,id:'me',scale:1.02})
   put(x,y-108+Math.sin(t*.003)*3,()=>{
    poly([-10,-6,10,-6,0,4],'#ffb344',ink,2)
   })

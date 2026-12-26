@@ -1,7 +1,7 @@
 ﻿import {preview} from './furnish.js'
 import {fabrics} from './actor.js'
 export const items={
- outfit:[['Baju asal',0],['Kemeja Delima',65],['Lurik Malam',110],['Mint Polka',150],['Songket Ungu',210]],
+ outfit:[['Kaos Kasual',0],['Jaket Delima',65],['Kemeja Lurik',110],['Sweater Mint',150],['Songket Ungu',210]],
  decor:[null,['TV tabung',125],['Kulkas mint',160],['Poster juara',120],['Sofa madu',210],['Akuarium',280]],
  skin:[['Ombak bulan',0],['Kopi senja',70],['Rimba giok',110],['Kucing raja',180],['Surya emas',260]]
 }
@@ -50,13 +50,20 @@ export function sample(type,i){
  if(type==='decor')return preview(i)
  if(houseStyles[type])return styleSwatch(type,i)
  const [f,d,a]=fabrics[i]||['#367f83','#194749','#f7df98']
- return '<svg width="51" height="55" viewBox="0 0 50 55"><path fill="'+f+'" stroke="#492c23" stroke-width="2" d="M16 5L2 16L7 27L13 23V48H37V23L43 27L48 16L34 5Q25 16 16 5Z"/><path stroke="'+d+'" stroke-width="6" d="M14 44H36"/><path fill="'+a+'" d="M15 6L25 22 35 6 25 10Z"/><text x="25" y="37" fill="'+a+'" text-anchor="middle">'+['✦','❖','☰','●','✧'][i]+'</text></svg>'
+ const detail=i===1?'<path d="M25 14v33" stroke="'+a+'" stroke-width="2.5"/><rect x="15" y="32" width="7" height="7" rx="1.5" fill="'+d+'"/><rect x="28" y="32" width="7" height="7" rx="1.5" fill="'+d+'"/>':
+  i===2?'<path d="M13 24h24M13 30h24M13 36h24" stroke="'+a+'" stroke-width="2.2"/><circle cx="25" cy="21" r="1.8" fill="#fff"/>':
+  i===3?'<circle cx="19" cy="27" r="3" fill="'+a+'"/><circle cx="31" cy="27" r="3" fill="'+a+'"/><circle cx="25" cy="36" r="3" fill="'+a+'"/><path d="M13 43h24" stroke="#fffdf5" stroke-width="3"/>':
+  i===4?'<rect x="21" y="13" width="8" height="34" fill="#fff9eb" stroke="#492c23" stroke-width="1"/><circle cx="25" cy="24" r="3.4" fill="'+a+'" stroke="#492c23" stroke-width="1"/>':
+  '<path d="M16 14l18 28" stroke="#db9d58" stroke-width="3.2"/><path d="M25 26l3 4-3 4-3-4z" fill="'+a+'"/>'
+ return '<svg width="51" height="55" viewBox="0 0 50 55"><path fill="'+f+'" stroke="#492c23" stroke-width="2" d="M16 5L2 16L7 27L13 23V48H37V23L43 27L48 16L34 5Q25 16 16 5Z"/><path stroke="'+d+'" stroke-width="5" d="M14 44H36"/>'+detail+'</svg>'
 }
 export const tasks=[
- ['Pesanan kopi',['Kopi','Teh','Susu'],15],
+ ['Bantu Warung',['Kopi','Teh','Susu','Jeruk'],15],
  null,null,
  ['Tantangan Cimol',['♠','♥','♦','♣'],22],
  ['Pilah kain',['Merah','Biru','Mint'],18],
- ['Menara peti',['A','B','C','D'],20]
+ ['Menara peti',['A','B','C','D'],20],
+ null,
+ ['Barista Kafe',['Kopi','Teh','Susu','Jeruk'],18]
 ]
 

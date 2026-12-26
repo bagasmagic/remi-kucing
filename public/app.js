@@ -1,4 +1,4 @@
-﻿import {routine,residents,stories,clock,minute} from './stories.js'
+﻿import {routine,residents,stories,clock,minute,windowFor} from './stories.js'
 import {room,places as names} from './interior.js'
 import {activities} from './activities.js'
 import {back as cardArt,motif} from './market.js'
@@ -82,6 +82,15 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const btn=(a,t,cls='',disabled=false)=>'<button data-a="'+a+'" class="'+cls+'" '+(disabled?'disabled':'')+'>'+t+'</button>'
 function show(t,body){dlg.innerHTML='<button class="x" data-a="x" aria-label="Tutup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'+'<h2>'+t+'</h2>'+body;if(!dlg.open)dlg.showModal()}
 function msg(t){toast.textContent=t;toast.hidden=false;clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.hidden=true,3000);if(dlg.open)dlg.append(toast);else document.body.append(toast)}
+function hasMissionAt(siteIdx){
+ const hasRes=residents.some((n,i)=>{
+  if(routine(i).inside!==siteIdx)return false
+  const w=windowFor(n),q=user.quests?.[i]
+  return w.open&&!(q?.start===w.start&&q?.done)
+ })
+ const hasMini=[0,3,4,5,7].includes(siteIdx)&&!(user.cool?.[siteIdx]>Date.now())
+ return hasRes||hasMini
+}
 function home(){
  pausedAt=null
  place=-1;going=false
@@ -89,7 +98,7 @@ function home(){
  world?.()
  root.innerHTML='<button id="near"></button><div id="village" class="kampung"></div><div class="hud"><div class="brand">'+logo+'</div>'+btn('journal',clock(minute()),'vClock')+'<div class="profileBar">'+btn('wallet',coin+user.coins)+btn('profile',avatar(user.avatar)+'<span>'+esc(user.name)+'</span>'+icon('edit'),'playerTab')+'</div></div><div class="dock">'+btn('help',icon('help'),'round help')+btn('collection',icon('cards')+'<span>Koleksi</span>','library')+btn('lobby',icon('play')+'Main remi','play')+btn('tour',icon('map'),'round tour')+btn('sound',icon(silent()?'silent':'sound'),'round speaker')+'</div>'
  for(const [k,v] of Object.entries({tour:'Peta tujuan',help:'Cara main',sound:'Suara',profile:'Edit karakter',collection:'Koleksi'}))$('[data-a='+k+']').setAttribute('aria-label',v)
- world=mountWorld($('#village'),{avatar:user.avatar,outfit:user.outfit,fruitReady:k=>!(user.trees[k]>Date.now()),enter:visit})
+ world=mountWorld($('#village'),{avatar:user.avatar,outfit:user.outfit,fruitReady:k=>!(user.trees[k]>Date.now()),enter:visit,hasMission:hasMissionAt})
 }
 const story=stories({user,save,show,btn,msg,world:()=>{if(place>=0&&!online)home();return world},dlg,refresh:refreshWallet})
 setInterval(()=>{const c=$('.vClock');if(c)c.textContent=clock(minute())},500)
@@ -105,7 +114,7 @@ function visit(i){
  if(i>=10){economy.harvest(i-10);return}
  world?.();place=i;going=false
  root.innerHTML='<div id="inside"><div class="roomTop">'+btn('outside',icon('arrow')+'Keluar')+'<b id="roomTitle">'+names[i]+'</b><div style="display:flex;gap:6px;align-items:center">'+(!online?btn('tour',icon('map'),'icon'):'')+btn('wallet',coin+user.coins)+'</div></div><div id="floor"></div><div id="roomTools"></div></div>'
- world=room($('#floor'),i,user,interact,()=>online)
+ world=room($('#floor'),i,user,interact,()=>online,hasMissionAt)
  roomTools()
  if(i===2&&!online&&user.registered){
   sync('create',{size:user.houseSize||3,decks:user.houseDecks||2,private:true,houseCode:user.houseCode},true)
@@ -124,7 +133,7 @@ function roomTools(){
   if($('#roomTools').innerHTML!==next)$('#roomTools').innerHTML=next
   $('[data-a=wallet]').disabled=true
  }else{
-  const labels=[['Jual jeruk','Racik kopi'],['Duduk & main','Galeri kartu'],['Duduk di karpet','Isi rumah'],['Tantang Cimol','Galeri kartu'],['Lihat baju','Pilah kain'],['Perabot','Susun peti'],['Kode undangan','Kembali']][place]
+  const labels=[['Jual jeruk','Bantu warung'],['Duduk & main','Galeri kartu'],['Duduk di karpet','Isi rumah'],['Tantang Cimol','Galeri kartu'],['Lihat baju','Pilah kain'],['Perabot','Susun peti'],['Kode undangan','Kembali'],['Racik kopi','Santai']][place]
   $('#roomTools').innerHTML=labels.map((t,i)=>btn('seat'+i,t,i?'':'primary')).join('')
  }
 }
@@ -138,6 +147,7 @@ function interact(a){
   if(online?.private)return sync('sit')
   return lobby(place===2)
  }
+ if(a==='sitCafe'){msg('Nikmati kopi hangat sambil ngobrol di Kafe!');return}
  if(online?.private&&a==='decor'){
   if(online.me===online.host)return economy.act('decor',place)
   show('Koleksi tuan rumah','<p>'+online.decor.length+' perabot terpasang</p>');return
