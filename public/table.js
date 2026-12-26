@@ -7,6 +7,7 @@ const icons={
   sort:'M7 20V4L3 8M7 4l4 4m6-4v16l4-4m-4 4-4-4',
   lay:'M8 3h9v13H8zM4 6v13h10m6-13v13h-3M12.5 8v3m-1.5-1.5h3',
   discard:'M8 6h8v11H8zM2 5v13h3m14 1h3m-3-4 3 4-3 4',
+  chat:'M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4.5 3.5V17H7a3 3 0 0 1-3-3zM9 10h.01M12 10h.01M15 10h.01',
   lock:'M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2',
 }
 const icon=id=>'<svg aria-hidden="true" class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[id]+'"/></svg>'
@@ -74,7 +75,7 @@ export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn
    <button class="score" data-a="scores" aria-label="Lihat tabel skor" title="Tabel skor">${icon('trophy')}<b>${p.score}<small> / 500</small></b><svg width="11" height="7" viewBox="0 0 11 7" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l4.5 4L10 1"/></svg></button>
    <div class="round">Ronde ${s.round} <time id="turnClock"></time></div>
    <div class="joker">Joker <b>${label(s.j-1).slice(0,-1)}</b></div>
-   <button class="icon" data-a="emoteMenu" aria-label="Sapa cepat" title="Sapa cepat">💬</button>
+   <button class="icon" data-a="emoteMenu" aria-label="Sapa cepat" title="Sapa cepat">${icon('chat')}</button>
    <button class="icon" data-a="help" aria-label="Cara main">${icon('help')}</button>
   </nav>
   <div class="rivals">${seats}</div>

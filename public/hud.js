@@ -10,6 +10,7 @@
  people:'M2 20a7 7 0 0 1 14 0M9 12a4 4 0 1 1 0-8 4 4 0 1 1 0 8M16 5q6 4 0 7M18 14q4 1 4 6',
  plus:'M4 12h16M12 4v16',
  key:'M10 13l-7 7M6 17l2 2M15 15a6 6 0 1 1 0-12 6 6 0 1 1 0 12',
+ chat:'M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4.5 3.5V17H7a3 3 0 0 1-3-3zM9 10h.01M12 10h.01M15 10h.01',
  arrow:'M9 5l7 7-7 7'
 }
 export const coin='<svg aria-hidden="true" class="coinIc" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-3px;margin-right:3px;flex-shrink:0"><circle cx="12" cy="12" r="10.5" fill="#f7b731" stroke="#4a302a" stroke-width="2.2"/><circle cx="12" cy="12" r="7.2" fill="#ffe066" stroke="#b87719" stroke-width="1.4"/><path d="M12 7.2l1.4 3.1 3.4.3-2.6 2.2.8 3.3-3-1.8-3 1.8.8-3.3-2.6-2.2 3.4-.3z" fill="#c97b12"/><path d="M7.5 6.8a6 6 0 0 1 6-1.9" stroke="#fff8d6" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>'

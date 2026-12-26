@@ -32,7 +32,8 @@ export function room(root,index,user,interact,session){
  const actions=(friend?[['Kode undangan','join'],['Kembali','outside']]:stations[index]).map(([label,id],j)=>({label,id,x:j?631:play?341:245,y:j?268:play?350:335}))
  const wood=g.createPattern(tiles[2],'repeat')
  const spots=[[335,414],[232,368],[438,368],[270,282],[400,282]]
- let x=r()?.members[r()?.me]?.x??400,y=478,dir=-1.57,goal,keys=new Set(),raf,last=performance.now(),seat=false
+ const isFine=matchMedia('(pointer:fine)').matches
+ let x=r()?.members[r()?.me]?.x??400,y=478,dir=-1.57,goal,drag=null,keys=new Set(),raf,last=performance.now(),seat=false
  const peers=new Map()
  const desk=actions[0]
  const atExit=()=>Math.abs(x-400)<=105&&y>=(house?449:485)
@@ -231,7 +232,7 @@ export function room(root,index,user,interact,session){
    oval(a,76,12,14,'#fff5af');poly([a-25,74,a-12,54,a+12,54,a+25,74],tone)
   }
   
-  rect(312,498,176,47,atExit()?gold:'#935238',6);text(atExit()?'E  ·  Keluar':'Keluar',400,521,19,atExit()?ink:ivory)
+  rect(312,498,176,47,atExit()?gold:'#935238',6);text(atExit()&&isFine?'E  ·  Keluar':'Keluar',400,521,19,atExit()?ink:ivory)
  }
  function displayStand(t){
   cabinet(531,321,146)
@@ -355,8 +356,29 @@ export function room(root,index,user,interact,session){
  }
  const release=e=>keys.delete(e.key.toLowerCase())
  window.addEventListener('keydown',key);window.addEventListener('keyup',release)
+ const toRoom=(clientX,clientY)=>{
+  const b=c.getBoundingClientRect()
+  return {u:(clientX-b.left)*800/b.width,v:(clientY-b.top)*570/b.height,sx:800/b.width,sy:570/b.height}
+ }
  c.onpointerdown=e=>{
-  const b=c.getBoundingClientRect(),u=(e.clientX-b.left)*800/b.width,v=(e.clientY-b.top)*570/b.height
+  if(document.querySelector('dialog[open]'))return
+  c.setPointerCapture?.(e.pointerId)
+  drag={id:e.pointerId,a:e.clientX,b:e.clientY,dx:0,dy:0,active:false}
+  goal=null;path=[]
+ }
+ c.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  const dx=e.clientX-drag.a,dy=e.clientY-drag.b
+  if(drag.active||Math.hypot(dx,dy)>12){
+   drag.active=true;drag.dx=dx;drag.dy=dy
+  }
+ }
+ const endDrag=e=>{
+  if(!drag||drag.id!==e.pointerId)return
+  const wasDrag=drag.active
+  drag=null
+  if(wasDrag||r()?.members[r().me]?.seated)return
+  const {u,v}=toRoom(e.clientX,e.clientY)
   const p=locals.find(p=>Math.abs(u-p.x)<36&&v>p.y-113&&v<p.y+5)
   if(p){go(20+p.i);return}
   const i=actions.findIndex((a,j)=>j===0&&Math.abs(u-a.x)<110&&v>=a.y-70&&v<=a.y+45)
@@ -365,16 +387,19 @@ export function room(root,index,user,interact,session){
   else if(v>490&&Math.abs(u-400)<105)go(-1)
   else navigate({x:clamp(u,86,714),y:clamp(v,216,490)})
  }
+ c.onpointerup=endDrag
+ c.onpointercancel=()=>{drag=null}
  let alive=true
  function frame(t){
   if(!alive)return
-  const dt=Math.min(.05,(t-last)/1000);last=t
+  const dt=Math.max(0,Math.min(.05,(t-last)/1000));last=t
   const paused=!!document.querySelector('dialog[open]')
-  if(paused)keys.clear()
+  if(paused){keys.clear();drag=null}
   const hold=(k,alt)=>Number(keys.has(k)||keys.has(alt))
   let dx=hold('d','arrowright')-hold('a','arrowleft'),dy=hold('s','arrowdown')-hold('w','arrowup')
-  if(goal){dx=goal.x-x;dy=goal.y-y}
-  if(paused||r()?.members[r().me]?.seated){dx=dy=0}
+  if(drag?.active){dx=drag.dx;dy=drag.dy;goal=null;path=[]}
+  else if(goal){dx=goal.x-x;dy=goal.y-y}
+  if(paused||r()?.members[r().me]?.seated){dx=dy=0;drag=null}
   const l=Math.hypot(dx,dy),moving=l>0
   if(moving){
    dir=Math.atan2(dy,dx)
@@ -458,11 +483,17 @@ export function room(root,index,user,interact,session){
   list.sort((a,b)=>a.z-b.z).forEach(o=>o.f())
   const shade=light().dark
   if(shade)rect(0,0,800,570,'rgba(38,25,60,'+shade*.23+')',0,null)
+  if(drag?.active){
+   const {u,v,sx,sy}=toRoom(drag.a,drag.b)
+   const len=Math.hypot(drag.dx,drag.dy)||1,s=Math.min(1,42/len)
+   oval(u,v,42,42,'#34273044','#fff6dfcc',2.5)
+   oval(u+drag.dx*s*sx,v+drag.dy*s*sy,18,18,'#fff5d9bc','#674338',2.5)
+  }
 
   raf=requestAnimationFrame(frame)
  }
  raf=requestAnimationFrame(frame)
- const stop=()=>{alive=false;cancelAnimationFrame(raf);window.removeEventListener('keydown',key);window.removeEventListener('keyup',release)}
+ const stop=()=>{alive=false;drag=null;cancelAnimationFrame(raf);window.removeEventListener('keydown',key);window.removeEventListener('keyup',release)}
  stop.go=go;stop.pos=()=>({x,y,dir})
  return stop
 }
