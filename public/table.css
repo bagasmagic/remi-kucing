@@ -171,3 +171,11 @@
  .ceki .hand:not(:has(>:nth-child(7))) .card+.card{margin-left:.6vw}
 }
 
+
+.myPoints{flex-shrink:0;padding:5px 10px;border-radius:12px;background:#fff6df;color:#4a302a;border:2px solid #4a302a;font-size:13px;font-weight:900;white-space:nowrap;box-shadow:0 2px #39241e33}
+.myPoints .ptPlus{color:#246b45}
+.myPoints .ptMinus{color:#b8323c}
+.ceki .seat{position:relative}
+.seatEmote,.myEmote{background:#fffdf2;color:#3a241b;border:2px solid #4a302a;border-radius:12px;padding:3px 8px;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 3px 8px #0004;z-index:8}
+.seatEmote{position:absolute;bottom:-24px;left:50%;transform:translateX(-50%)}
+.myEmote{flex-shrink:0;align-self:center}

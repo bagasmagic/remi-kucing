@@ -24,7 +24,7 @@ function save(k,v){
  }
 }
 const hex=bytes=>Array.from(crypto.getRandomValues(new Uint8Array(bytes)),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()
-let picks=[],pendingInvite=null,watching=false
+let picks=[],pendingInvite=null,watching=false,localEmote=null
 const savedProfile=read('profile')
 let user=savedProfile?{...savedProfile}:{name:'',avatar:0,rounds:0,skin:0,registered:false}
 const needsId=!user.playerId||!user.houseCode||(savedProfile&&savedProfile.registered===undefined)
@@ -280,7 +280,8 @@ function render(s){
  }
  const hand=ordered(p.hand,s,(online?.code||'local')+'-'+s.round+'-'+s.pile[0],quickSort)
  quickSort=false
- root.innerHTML=tableHTML({s,p,mine,manualBot:!online&&!mine&&read('botTempo')==='step',draw,turn,selected,picks,btn,avatar,back,esc,card,hand})
+ const emotes=online?(online.private?online.members.filter(m=>m.seated):online.members).map(m=>m.emote||''):s.players.map((_,k)=>k===0&&localEmote&&Date.now()<localEmote.until?localEmote.text:'')
+ root.innerHTML=tableHTML({s,p,mine,manualBot:!online&&!mine&&read('botTempo')==='step',draw,turn,selected,picks,btn,avatar,back,esc,card,hand,emotes})
  $('.table').classList.toggle('atHome',!!online?.private)
  $('.table').dataset.phase=mine?s.phase:'waiting'
  document.documentElement.style.setProperty('--motif',motif(user.skin))
@@ -301,7 +302,16 @@ async function action(a){
  if(a==='watch'&&online?.spectate){watching=true;renderSpectator(online.spectate);return}
  if(a==='unwatch'){watching=false;visit(2);return}
  if(a==='emoteMenu'){show('Sapa cepat','<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">'+quickEmotes.map((t,i)=>btn('sendEmote'+i,t)).join('')+'</div>');return}
- if(a.startsWith('sendEmote')){dlg.close();const t=quickEmotes[+a.slice(9)];if(t&&online)await sync('emote',{text:t});return}
+ if(a.startsWith('sendEmote')){
+  dlg.close();const t=quickEmotes[+a.slice(9)]
+  if(!t)return
+  if(online)await sync('emote',{text:t})
+  else if(state&&state.phase!=='end'){
+   localEmote={text:t,until:Date.now()+3500};render(state)
+   setTimeout(()=>{if(!online&&state&&state.phase!=='end'&&localEmote&&Date.now()>=localEmote.until)render(state)},3600)
+  }
+  return
+ }
  if(story(a)||economy.act(a,place))return
  if(a==='outside'){
   if(online)return show('Keluar dari rumah?',btn('leave','Tinggalkan undangan','primary'))

@@ -34,7 +34,7 @@ const cafe=`<svg aria-hidden="true" viewBox="0 0 220 220" class="cup">
 </svg>`
 const stamp='<div class="wovenMark" aria-hidden="true"></div>'
 
-export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn,avatar,back,esc,hand=p.hand}){
+export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn,avatar,back,esc,hand=p.hand,emotes=[]}){
  const lock=s.pile.findLastIndex(c=>rank(c)===s.j)
  const announce=s.phase==='ceki'&&(!mine||!!s.waits?.length)
  const can=mine&&s.phase==='discard'
@@ -48,6 +48,7 @@ export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn
     <div class="fan">${handBacks}</div>
     ${avatar(q.avatar)}${q.outfit?'<i class="collar suit'+q.outfit+'"></i>':''}<b>${esc(q.name)}</b>
     <small>${q.bust?'Ngebom':q.hand+' kartu'} <span>· ${q.score}</span></small>
+    ${emotes[i]?`<span class="seatEmote">${esc(emotes[i])}</span>`:''}
    </div>`
  }).join('')
  const groupHTML=(q,i)=>q.groups.length?'<article data-seat="'+i+'"><b>'+esc(q.name)+'</b>'+q.groups.map(g=>'<div>'+g.ids.map((c,k)=>paper(s,c,{face:g.faces[k]})).join('')+'</div>').join('')+'</article>':''
@@ -61,6 +62,10 @@ export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn
  const waits=s.waits||[]
  const hint=waits.length?'Tunggu '+waits.map(w=>w.card+(w.catchable?'':'*')).join(' · ')+(waits.some(w=>!w.catchable)?'  (* dek saja)':''):''
  const closing=can&&s.closeCard!=null&&!(preview?.run&&p.hand.length-picks.length>=2)
+ const myHasRun=p.groups.some(g=>g.run)
+ const myLaid=p.groups.reduce((n,g)=>n+g.faces.reduce((a,c)=>a+value(c),0),0)
+ const myPlus=myHasRun?myLaid:0
+ const myMinus=(myHasRun?0:myLaid)+p.hand.reduce((n,c)=>n+leftoverValue(c,s.j),0)
  const status=closing?'Siap tutup dengan '+label(s.closeCard):early?'Seri siap · Turunkan sebelum ambil':blocked?openingHint:opening&&!picks.length&&!over?'Seri dulu · 3 kartu berurutan sekembang, tanpa Joker':announce?(mine?'Tinggal satu langkah · Tekan Ceki':'Menunggu '+esc(turn.name)):mine?draw?(picks.length?'Bekal: '+picks.map(label).join(' ')+' · Ketuk sampah untuk keruk':'Ambil dek, atau pilih bekal lalu ketuk sampah'):selectedHint||picks.length>1?selectedHint||picks.length+' kartu dipilih':over?(selected!=null?'Buang '+label(selected)+' akan Ngebom (ronde berakhir)':'Setelah buang tersisa '+(p.hand.length-1)+' · Turunkan lagi agar tidak Ngebom'):s.took&&p.hand.length===8?'8 kartu · Buang satu aman, tersisa 7':selected!=null?'Buang '+label(selected)+'?':'Geser ke sampah atau pilih kartu':'Giliran '+esc(turn.name)
  return `<div class="table ceki ${mine?'my-turn':''}">
   <div class="felt"></div>${cafe}
@@ -69,6 +74,7 @@ export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn
    <button class="score" data-a="scores" aria-label="Lihat tabel skor" title="Tabel skor">${icon('trophy')}<b>${p.score}<small> / 500</small></b><svg width="11" height="7" viewBox="0 0 11 7" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l4.5 4L10 1"/></svg></button>
    <div class="round">Ronde ${s.round} <time id="turnClock"></time></div>
    <div class="joker">Joker <b>${label(s.j-1).slice(0,-1)}</b></div>
+   <button class="icon" data-a="emoteMenu" aria-label="Sapa cepat" title="Sapa cepat">💬</button>
    <button class="icon" data-a="help" aria-label="Cara main">${icon('help')}</button>
   </nav>
   <div class="rivals">${seats}</div>
@@ -79,7 +85,10 @@ export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn
   </div>
   <div class="turnInfo">
    ${p.set?`<div class="myCeki" role="status" aria-label="Kamu sudah Ceki">${avatar(p.avatar)}<span class="cekiBadge">CEKI!</span></div>`: ''}
-   <div class="status" aria-live="polite"><b>${mine?'<span class="yourTurn">Giliranmu</span>':''}${status}</b><small>${esc(hint&&mine?hint:s.note)}</small></div></div>
+   <div class="status" aria-live="polite"><b>${mine?'<span class="yourTurn">Giliranmu</span>':''}${status}</b><small>${esc(hint&&mine?hint:s.note)}</small></div>
+   <div class="myPoints" aria-label="Ringkasan poin kartumu">${myPlus?`<b class="ptPlus">+${myPlus}</b> · `:''}<b class="ptMinus">−${myMinus}</b></div>
+   ${emotes[s.me]?`<span class="myEmote">${esc(emotes[s.me])}</span>`:''}
+  </div>
   <div class="myGroups" data-seat="${s.me}">${myGroups}</div>
   <div class="handRail">
    <button class="railArrow" data-scroll="-1" aria-label="Kartu sebelumnya"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
