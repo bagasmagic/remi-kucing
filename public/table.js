@@ -1,13 +1,13 @@
-﻿import {leftoverValue,value,label,rank,suit,openingHint,meld,wouldBust,meldLabel} from './game.js'
+﻿import {DEFAULT_RULES,rulesSummary,leftoverValue,value,label,rank,suit,meld,plan,wouldBust,meldLabel} from './game.js'
 
 const icons={
-  exit:'M14 5 7 12l7 7M7 12h14',
-  help:'M8 8a4 4 0 1 1 6 3.5c-1.6.8-2 1.3-2 3M12 18v.4',
+  exit:'M12 5 5 12l7 7M5 12h14',
+  help:'M8 9a4 4 0 1 1 6 3.5c-1.6.8-2 1.3-2 3M12 19v.4',
   trophy:'M6 3h12v5c0 8-12 8-12 0zM6 5H2q0 7 5 6m11-6h4q0 7-5 6m-5 3v6m-4 1h8',
   sort:'M7 20V4L3 8M7 4l4 4m6-4v16l4-4m-4 4-4-4',
   lay:'M8 3h9v13H8zM4 6v13h10m6-13v13h-3M12.5 8v3m-1.5-1.5h3',
   discard:'M8 6h8v11H8zM2 5v13h3m14 1h3m-3-4 3 4-3 4',
-  chat:'M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4.5 3.5V17H7a3 3 0 0 1-3-3zM9 10h.01M12 10h.01M15 10h.01',
+  chat:'M4 5.5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4.5 3.5V17H7a3 3 0 0 1-3-3zM9 10h.01M12 10h.01M15 10h.01',
   lock:'M5 11h14v10H5zM8 11V7a4 4 0 1 1 8 0v4m-4 4v2',
 }
 const icon=id=>'<svg aria-hidden="true" class="ti" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[id]+'"/></svg>'
@@ -33,64 +33,78 @@ const cafe=`<svg aria-hidden="true" viewBox="0 0 220 220" class="cup">
  </g>
  <g class="mist" stroke="#fff6e5" stroke-linecap="round" stroke-width="6" fill="none"><path d="M91 89c15-14-21-20-4-40"/><path d="M109 77c12-15-16-18 0-46"/></g>
 </svg>`
+function seatName(q,esc){
+ const chars=Array.from(q.name)
+ const short=chars.length>7?chars.slice(0,4).join('')+'…'+chars.slice(-2).join(''):q.name
+ return '<b><span class="seatFull">'+esc(q.name)+'</span><span class="seatShort">'+esc(short)+'</span></b>'
+}
 const stamp='<div class="wovenMark" aria-hidden="true"></div>'
 
 export function tableHTML({s,p,mine,manualBot=false,draw,turn,selected,picks,btn,avatar,back,esc,hand=p.hand,emotes=[]}){
+ const r=s.rules||DEFAULT_RULES
  const lock=s.pile.findLastIndex(c=>rank(c)===s.j)
  const announce=s.phase==='ceki'&&(!mine||!!s.waits?.length)
  const can=mine&&s.phase==='discard'
  const canPick=mine&&(s.phase==='draw'||s.phase==='discard')
- const over=can&&s.took&&wouldBust(p.hand.length)
+ const over=can&&s.took&&wouldBust(p.hand.length,r)
  const seats=s.players.map((q,i)=>{
    if(i===s.me)return ''
    const handBacks=Array.from({length:Math.min(7,q.hand)},(_,k)=>'<i style="--angle:'+((k-(Math.min(7,q.hand)-1)/2)*9)+'deg"></i>').join('')
    return `<div class="seat ${i===s.turn?'active':''}" data-seat="${i}" ${i===s.turn?'aria-current="true"':''}>
     ${q.set?'<span class="cekiBadge">CEKI!</span>':''}
     <div class="fan">${handBacks}</div>
-    ${avatar(q.avatar)}${q.outfit?'<i class="collar suit'+q.outfit+'"></i>':''}<b>${esc(q.name)}</b>
-    <small>${q.bust?'Ngebom':q.hand+' kartu'} <span>· ${q.score}</span></small>
+    ${avatar(q.avatar)}${q.outfit?'<i class="collar suit'+q.outfit+'"></i>':''}${seatName(q,esc)}
+    <small>${q.bust?'Ngebom':'<strong>'+q.hand+'</strong>'+'<span class="unit"> kartu</span>'} <span>(${q.score})</span></small>
     ${emotes[i]?`<span class="seatEmote">${esc(emotes[i])}</span>`:''}
    </div>`
  }).join('')
- const groupHTML=(q,i)=>q.groups.length?'<article data-seat="'+i+'"><b>'+esc(q.name)+'</b>'+q.groups.map(g=>'<div>'+g.ids.map((c,k)=>paper(s,c,{face:g.faces[k]})).join('')+'</div>').join('')+'</article>':''
+ const groupHTML=(q,i)=>q.groups.length?'<article style="grid-column:'+(i<s.me?i+1:i)+'" data-seat="'+i+'"><b>'+esc(q.name)+'</b>'+q.groups.map(g=>'<div>'+g.ids.map((c,k)=>paper(s,c,{face:g.faces[k]})).join('')+'</div>').join('')+'</article>':''
  const rivalGroups=s.players.map((q,i)=>i===s.me?'':groupHTML(q,i)).join('')
  const myGroups=groupHTML(p,s.me)
- const opening=can&&!p.groups.some(g=>g.run)
- const preview=canPick&&picks.length>=3?meld(picks,s.j,p.groups.some(g=>g.run),s.decks):null
- const early=mine&&draw&&preview?.run&&picks.length<p.hand.length
- const blocked=opening&&picks.length>=3&&!preview?.run
+ const isBase=g=>!!g&&(g.run||(r.allowFourAcesOpen&&!g.run&&g.ids.length===4&&g.faces.every(c=>rank(c)===1)))
+ const myHasBase=p.groups.some(isBase)
+ const myOpened=r.allowTrisFirst?p.groups.length>0:myHasBase
+ const canWild=r.allowJokerFirstRun||myOpened
+ const opening=can&&!myOpened
+ const preview=canPick&&picks.length>=3?meld(picks,s.j,canWild,s.decks):null
+ const early=mine&&draw&&preview&&(r.allowTrisFirst||isBase(preview))&&picks.length<p.hand.length
+ const blocked=opening&&picks.length>=3&&(!preview||(!r.allowTrisFirst&&!isBase(preview)))
  const selectedHint=preview?.run&&picks.some(c=>rank(c)===s.j)?meldLabel(preview,s.j):''
  const waits=s.waits||[]
- const hint=waits.length?'Tunggu '+waits.map(w=>w.card+(w.catchable?'':'*')).join(' · ')+(waits.some(w=>!w.catchable)?'  (* dek saja)':''):''
- const closing=can&&s.closeCard!=null&&!(preview?.run&&p.hand.length-picks.length>=2)
- const myHasRun=p.groups.some(g=>g.run)
- const myLaid=p.groups.reduce((n,g)=>n+g.faces.reduce((a,c)=>a+value(c),0),0)
- const myPlus=myHasRun?myLaid:0
- const myMinus=(myHasRun?0:myLaid)+p.hand.reduce((n,c)=>n+leftoverValue(c,s.j),0)
- const status=closing?'Siap tutup dengan '+label(s.closeCard):early?'Seri siap · Turunkan sebelum ambil':blocked?openingHint:opening&&!picks.length&&!over?'Seri dulu · 3 kartu berurutan sekembang, tanpa Joker':announce?(mine?'Tinggal satu langkah · Tekan Ceki':'Menunggu '+esc(turn.name)):mine?draw?(picks.length?'Bekal: '+picks.map(label).join(' ')+' · Ketuk sampah untuk keruk':'Ambil dek, atau pilih bekal lalu ketuk sampah'):selectedHint||picks.length>1?selectedHint||picks.length+' kartu dipilih':over?(selected!=null?'Buang '+label(selected)+' akan Ngebom (ronde berakhir)':'Setelah buang tersisa '+(p.hand.length-1)+' · Turunkan lagi agar tidak Ngebom'):s.took&&p.hand.length===8?'8 kartu · Buang satu aman, tersisa 7':selected!=null?'Buang '+label(selected)+'?':'Geser ke sampah atau pilih kartu':'Giliran '+esc(turn.name)
- return `<div class="table ceki ${mine?'my-turn':''}">
+ const hint=waits.length?'Tunggu '+waits.map(w=>w.card+(w.catchable?'':'*')).join(', ')+(waits.some(w=>!w.catchable)?'  (* dek saja)':''):''
+ const closing=can&&s.closeCard!=null&&!(preview&&(myOpened||r.allowTrisFirst||isBase(preview))&&p.hand.length-picks.length>=2)
+ const proj=plan({...p,decks:s.decks},s.j,[],false,false,null,1,r)||p
+ const projHasBase=proj.groups.some(isBase)
+ const projLaid=proj.groups.reduce((n,g)=>n+g.faces.reduce((a,c)=>a+value(c,r),0),0)
+ const myPlus=(!r.noRunForfeit||projHasBase)?projLaid:0
+ const myMinus=(projLaid-myPlus)+proj.hand.reduce((n,c)=>n+leftoverValue(c,s.j,r),0)
+ const openTip=r.allowTrisFirst?(r.allowJokerFirstRun?'Boleh buka Seri atau Tris (Joker bebas)':'Boleh buka Seri atau Tris tanpa Joker'):r.allowFourAcesOpen?(r.allowJokerFirstRun?'Seri (boleh Joker) atau 4 As dulu':'Seri tanpa Joker atau 4 As dulu'):(r.allowJokerFirstRun?'Seri dulu (boleh pakai Joker)':'Seri dulu: 3 kartu berurutan sekembang, tanpa Joker')
+ const status=closing?'Siap tutup dengan '+label(s.closeCard):early?(preview.run?'Seri siap':isBase(preview)&&!r.allowTrisFirst?'4 As siap':'Tris siap')+' (turunkan sebelum ambil)':blocked?(r.allowTrisFirst?'Kombinasi belum sah':openTip):opening&&!picks.length&&!over?openTip:announce?(mine?'Tekan Ceki untuk umumkan Set':'Menunggu '+esc(turn.name)):mine?draw?(picks.length?(picks.length<=3?picks.map(label).join(' '):picks.length+' kartu')+' (ketuk sampah)':'Ambil dek atau pilih bekal'):selectedHint||picks.length>1?selectedHint||picks.length+' kartu dipilih':over?(selected!=null?'Buang '+label(selected)+' akan Ngebom (ronde berakhir)':'Setelah buang tersisa '+(p.hand.length-1)+', turunkan lagi agar tidak Ngebom'):s.took&&r.allowBust&&p.hand.length===r.maxHand+1?(r.maxHand+1)+' kartu (buang satu aman, tersisa '+r.maxHand+')':selected!=null?'Buang '+label(selected)+'?':'Geser ke sampah atau pilih kartu':'Giliran '+esc(turn.name)
+ return `<div style="--seats:${s.players.length-1}" class="table ceki playing ${mine?'my-turn':''}">
   <div class="felt"></div>${cafe}
   <nav>
    <button class="icon" data-a="exit" aria-label="Keluar">${icon('exit')}</button>
-   <button class="score" data-a="scores" aria-label="Lihat tabel skor" title="Tabel skor">${icon('trophy')}<b>${p.score}<small> / 500</small></b><svg width="11" height="7" viewBox="0 0 11 7" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l4.5 4L10 1"/></svg></button>
+   <button class="score" data-a="scores" aria-label="Lihat tabel skor" title="Tabel skor">${icon('trophy')}<b>${p.score}<small> / ${r.targetScore}</small></b><svg width="11" height="7" viewBox="0 0 11 7" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 1l4.5 4L10 1"/></svg></button>
    <div class="round">Ronde ${s.round} <time id="turnClock"></time></div>
-   <div class="joker">Joker <b>${label(s.j-1).slice(0,-1)}</b></div>
+   <div class="joker">Joker <b><span>${label(s.j-1).slice(0,-1)}</span></b></div>
    <div class="navRight">
     <button class="icon" data-a="emoteMenu" aria-label="Sapa cepat" title="Sapa cepat">${icon('chat')}</button>
     <button class="icon" data-a="help" aria-label="Cara main">${icon('help')}</button>
    </div>
   </nav>
-  <div class="rivals">${seats}</div>
+  <div class="rivals ${s.players.length>5?'many':''}">${seats}</div>
   <div class="groups">${rivalGroups||stamp}</div>
+  <button class="openMelds" data-a="melds">${icon("lay")} Turunan ${s.players.reduce((n,q)=>n+q.groups.length,0)} ›</button>
   <div class="middle">
-   ${btn('draw',back()+'<b>'+(s.deck?'Dek · '+s.deck:'Dek habis')+'</b>','deck',!mine||!draw)}
-   <div class="trash"><div class="pile">${s.pile.map((c,i)=>paper(s,c,{action:mine&&draw&&i>lock?'take'+i:'',css:i<=lock?'locked':s.offer?.card===c&&!picks.length?'readyCard':''})).join('')}</div><b>Sampah · ${s.pile.length}</b></div>
+   ${btn('draw',back()+'<b>'+(s.deck?'Dek '+s.deck:'Dek habis')+'</b>','deck',!mine||!draw)}
+   <div class="trash"><div class="pile">${s.pile.map((c,i)=>paper(s,c,{action:mine&&draw&&i>lock?'take'+i:'',css:i<=lock?'locked':s.offer?.card===c&&!picks.length?'readyCard':''})).join('')}</div><b>Sampah ${s.pile.length}</b></div>
   </div>
   <div class="turnInfo">
-   ${p.set?`<div class="myCeki" role="status" aria-label="Kamu sudah Ceki">${avatar(p.avatar)}<span class="cekiBadge">CEKI!</span></div>`: ''}
-   <div class="status" aria-live="polite"><b>${mine?'<span class="yourTurn">Giliranmu</span>':''}${status}</b><small>${esc(hint&&mine?hint:s.note)}</small></div>
-   <div class="myPoints" aria-label="Ringkasan poin kartumu"><span>Kartumu</span>${myPlus?`<b class="ptPlus">+${myPlus}</b><span>·</span>`:''}<b class="ptMinus">−${myMinus}</b></div>
-   ${emotes[s.me]?`<span class="myEmote">${esc(emotes[s.me])}</span>`:''}
+   <div class="status" aria-live="polite"><b>${mine?'<span class="yourTurn">Giliranmu</span>':''}${status}</b><small class="${hint&&mine?"waitHint":"note"}">${esc(hint&&mine?hint:s.note)}</small></div>
+   <div class="selfHud">
+    <div class="myPoints" aria-label="Perkiraan poin bila kombinasi diturunkan"><span>Estimasi</span>${myPlus?`<b class="ptPlus">+${myPlus}</b><span>/</span>`:''}<b class="ptMinus">−${myMinus}</b></div>
+    <div class="myAvatar${p.set?' myCeki':''}${mine?' active':''}"${p.set?' role="status" aria-label="Kamu sudah Ceki"':' aria-label="Profil '+esc(p.name)+'"'} title="${esc(p.name)}">${avatar(p.avatar)}${p.set?'<span class="cekiBadge">CEKI!</span>':''}${emotes[s.me]?`<span class="myEmote" role="status">${esc(emotes[s.me])}</span>`:''}</div>
+   </div>
   </div>
   <div class="myGroups" data-seat="${s.me}">${myGroups}</div>
   <div class="handRail">
@@ -121,58 +135,70 @@ export function captureRecap(s,esc){
   '<div class="beforeCatch"><div><b>Tangan '+esc(winner.name)+'</b>'+row(hand.map(c=>paper(s,c)).join(''))+'</div>'+
   '<strong>+</strong><div><b>Dari '+esc(s.players[from].name)+'</b>'+row(paper(s,caught,{css:'incoming'}))+'</div></div>'+
   '<div class="afterCatch"><b>Kombinasi saat tutup</b><div class="proofGroups">'+groups.map(group).join('')+'</div>'+
-  (wild.length?'<div class="wildKey">Joker · '+wild.join(' · ')+'</div>':'')+'</div>'+
+  (wild.length?'<div class="wildKey">Joker: '+wild.join(', ')+'</div>':'')+'</div>'+
   '<div class="coverLine">Penutup '+paper(s,cover)+'<strong>+'+winner.bonus+' poin</strong></div>'+
-  (previous.length?'<div class="priorSummary">Sudah turun · '+previous.map(g=>meldLabel(g,s.j)).join(' / ')+'</div>':'')+'</div>'
+  (previous.length?'<div class="priorSummary">Sudah turun: '+previous.map(g=>meldLabel(g,s.j)).join(' / ')+'</div>':'')+'</div>'
+}
+
+export function tableDetails(s,esc,avatar){
+ return '<div class="tableDetails">'+s.players.map((q,i)=>
+  '<section>'+avatar(q.avatar)+'<div><strong>'+esc(q.name)+(i===s.me?' (kamu)':'')+'</strong> ('+(Array.isArray(q.hand)?q.hand.length:q.hand)+' kartu)'+
+  (q.groups.length?q.groups.map(g=>'<p>'+meldLabel(g,s.j)+'</p>').join(''):'<p>Belum turun</p>')+'</div></section>').join('')+'</div>'
 }
 
 export function standings(s,esc,avatar,online){
+ const r=s.rules||DEFAULT_RULES
  const ranked=s.players.map((p,i)=>({p,i})).sort((a,b)=>b.p.score-a.p.score)
  const rows=ranked.map(({p,i})=>{
-  const place=1+ranked.filter(r=>r.p.score>p.score).length
-  const laid=p.groups.reduce((n,g)=>n+g.faces.reduce((a,c)=>a+value(c),0),0)
+  const place=1+ranked.filter(x=>x.p.score>p.score).length
+  const total=p.groups.reduce((n,g)=>n+g.faces.reduce((a,c)=>a+value(c,r),0),0)
+  const laid=r.noRunForfeit&&!p.groups.some(g=>g.run||r.allowFourAcesOpen&&g.ids.length===4&&g.faces.every(c=>rank(c)===1))?-total:total
   return '<tr class="'+(i===s.me?'self':'')+'"><td>'+place+'</td><th scope="row"><div>'+avatar(p.avatar)+'<span>'+esc(p.name)+(i===s.me?'<em>Kamu</em>':'')+'</span></div></th><td>'+laid+'</td><td>'+(p.fine?'−'+p.fine:'–')+'</td><td>'+p.score+'</td></tr>'
  }).join('')
- return '<div class="standings"><div class="roundInfo">Ronde '+s.round+' · Target 500 poin</div><table aria-label="Klasemen pertandingan"><thead><tr><th>#</th><th>Pemain</th><th>Turun</th><th>Denda</th><th>Skor</th></tr></thead><tbody>'+rows+'</tbody></table><p>Skor diperbarui setelah ronde selesai.</p>'+(online?'<b>Waktu berjalan · <time id="scoreClock"></time></b>':'')+'</div>'
+ return '<div class="standings"><div class="roundInfo">Ronde '+s.round+', '+s.decks+' dek, '+s.players.length+' pemain</div><small style="display:block;margin:-4px 0 8px;opacity:.8">'+rulesSummary(r)+'</small><table aria-label="Klasemen pertandingan"><thead><tr><th>#</th><th>Pemain</th><th>Turun</th><th>Denda</th><th>Skor</th></tr></thead><tbody>'+rows+'</tbody></table><p>Skor diperbarui setelah ronde selesai.</p>'+(online?'<b>Waktu berjalan: <time id="scoreClock"></time></b>':'')+'</div>'
 }
 
 export function roundCards(s,i,esc){
+ const r=s.rules||DEFAULT_RULES
  const p=s.players[i],won=s.winner===i&&s.winningCard!=null
  if(!p||s.phase!=='end')return ''
  const cover=s.revealedCover??s.catchReveal?.cover??s.myCover
- const base=p.groups.find(g=>g.run)
+ const isBase=g=>!!g&&(g.run||(r.allowFourAcesOpen&&!g.run&&g.ids.length===4&&g.faces.every(c=>rank(c)===1)))
+ const base=p.groups.find(isBase)
+ const keepPlus=!r.noRunForfeit||!!base
  const groups=p.groups.slice().sort((a,b)=>Number(b===base)-Number(a===base))
  const rows=groups.map(g=>{
-  const name=g===base?'Seri dasar':g.run?'Seri':g.ids.length===4?'Kembar empat':'Tris'
-  const points=g.faces.reduce((a,c)=>a+value(c),0)
+  const name=g===base?(g.run?'Seri dasar':'4 As pembuka'):g.run?'Seri':g.ids.length===4?'Kembar empat':'Tris'
+  const points=g.faces.reduce((a,c)=>a+value(c,r),0)
   const cards=g.ids.map((c,i)=>paper(s,c,{face:g.faces[i],css:won&&c===s.winningCard?'incoming':''})).join('')
   const wild=g.ids.findIndex(c=>rank(c)===s.j)
-  return '<div class="meldRow"><b>'+name+'</b><div class="meldCards" style="--n:'+g.ids.length+'">'+cards+'</div><strong>'+(base?'+':'−')+points+'</strong>'+
+  return '<div class="meldRow"><b>'+name+'</b><div class="meldCards" style="--n:'+g.ids.length+'">'+cards+'</div><strong>'+(keepPlus?'+':'−')+points+'</strong>'+
    (wild<0?'':'<small>Joker '+label(g.ids[wild])+' jadi '+label(g.faces[wild])+'</small>')+'</div>'
  }).join('')
  const from=s.catchReveal?'dari '+esc(s.players[s.catchReveal.from].name):'dari dek'
  const bonus=!won||cover==null?'':'<div class="coverLine bonusLine">Penutup '+paper(s,cover)+'<b>'+label(cover)+'</b><strong>+'+p.bonus+' poin</strong></div>'
- const leftover=p.hand.map(c=>'<div class="lossCard">'+paper(s,c)+'<b>−'+leftoverValue(c,s.j)+'</b></div>').join('')
- const reason=!base&&rows?'<div class="lostGroup">Tanpa Seri, nilai kembar ikut dikurangi.</div>':''
- const penalty=p.fine?'<div class="penalty">'+(p.caught?'Tertangkap · ':'')+'Denda −'+p.fine+'</div>':''
+ const leftover=p.hand.map(c=>'<div class="lossCard">'+paper(s,c)+'<b>−'+leftoverValue(c,s.j,r)+'</b></div>').join('')
+ const reason=!keepPlus&&rows?'<div class="lostGroup">Tanpa Seri, nilai kembar ikut dikurangi.</div>':''
+ const penalty=p.fine?'<div class="penalty">'+(p.caught?'Tertangkap, ':'')+'Denda −'+p.fine+'</div>':''
  const sum=p.plus+(p.bonus?' + '+p.bonus:'')+' − '+p.minus+(p.fine?' − '+p.fine:'')+' = '+(p.delta>0?'+':'')+p.delta
  const proof=won&&s.catchReveal?'<details class="catchDetails"><summary>Lihat tangan sebelum tangkapan</summary>'+captureRecap(s,esc)+'</details>':''
  return '<div class="winSheet"><h3>Kartu '+esc(p.name)+'</h3>'+
   (won?'<div class="decider">Kartu penentu <b>'+label(s.winningCard)+'</b> '+from+'</div>':'')+
   (rows||'<div class="emptyMeld">Belum ada kartu turun</div>')+reason+bonus+
-  (leftover?'<div class="remaining"><b>Sisa tangan · '+p.hand.length+' kartu</b><div>'+leftover+'</div></div>':'<div class="emptyMeld">Tidak ada kartu tersisa</div>')+
+  (leftover?'<div class="remaining"><b>Sisa tangan ('+p.hand.length+' kartu)</b><div>'+leftover+'</div></div>':'<div class="emptyMeld">Tidak ada kartu tersisa</div>')+
   penalty+'<div class="roundMath">Poin ronde &nbsp; '+sum+'</div></div>'+proof
 }
 
 export function spectatorHTML({s,avatar,esc,btn}){
+ const lock=s.pile.findLastIndex(c=>rank(c)===s.j)
  const seats=s.players.map((q,i)=>{
   const count=Array.isArray(q.hand)?q.hand.length:q.hand
   const handBacks=Array.from({length:Math.min(7,count)},(_,k)=>'<i style="--angle:'+((k-(Math.min(7,count)-1)/2)*9)+'deg"></i>').join('')
   return `<div class="seat ${i===s.turn?'active':''}" data-seat="${i}">
    ${q.set?'<span class="cekiBadge">CEKI!</span>':''}
    <div class="fan">${handBacks}</div>
-   ${avatar(q.avatar)}${q.outfit?'<i class="collar suit'+q.outfit+'"></i>':''}<b>${esc(q.name)}</b>
-   <small>${q.bust?'Ngebom':count+' kartu'} <span>· ${q.score}</span></small>
+   ${avatar(q.avatar)}${q.outfit?'<i class="collar suit'+q.outfit+'"></i>':''}${seatName(q,esc)}
+   <small>${q.bust?'Ngebom':count+' kartu'} <span>(${q.score})</span></small>
   </div>`
  }).join('')
  const groups=s.players.map((q,i)=>q.groups.length?'<article data-seat="'+i+'"><b>'+esc(q.name)+'</b>'+q.groups.map(g=>'<div>'+g.ids.map((c,k)=>paper(s,c,{face:g.faces[k]})).join('')+'</div>').join('')+'</article>':'').join('')
@@ -181,14 +207,14 @@ export function spectatorHTML({s,avatar,esc,btn}){
   <div class="felt"></div>${cafe}
   <nav>
    <button class="icon" data-a="unwatch" aria-label="Kembali ke rumah">${icon('exit')}</button>
-   <div class="round">Nonton · Ronde ${s.round}</div>
-   <div class="joker">Joker <b>${label(s.j-1).slice(0,-1)}</b></div>
+   <div class="round">Nonton (Ronde ${s.round})</div>
+   <div class="joker">Joker <b><span>${label(s.j-1).slice(0,-1)}</span></b></div>
   </nav>
-  <div class="rivals">${seats}</div>
+  <div class="rivals ${s.players.length>5?'many':''}">${seats}</div>
   <div class="groups">${groups||stamp}</div>
   <div class="middle">
-   <div class="deck"><b>${s.deck?'Dek · '+s.deck:'Dek habis'}</b></div>
-   <div class="trash"><div class="pile">${s.pile.map(c=>paper(s,c,{css:rank(c)===s.j?'locked':''})).join('')}</div><b>Sampah · ${s.pile.length}</b></div>
+   <div class="deck"><b>${s.deck?'Dek '+s.deck:'Dek habis'}</b></div>
+   <div class="trash"><div class="pile">${s.pile.map((c,i)=>paper(s,c,{css:i<=lock?'locked':''})).join('')}</div><b>Sampah ${s.pile.length}</b></div>
   </div>
   <div class="turnInfo">
    <div class="status" aria-live="polite"><b>Giliran ${esc(turn?.name||'-')}</b><small>${esc(s.note||'')}</small></div>

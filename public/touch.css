@@ -3,7 +3,7 @@ button{touch-action:manipulation}
 .hud,.dock{position:fixed;z-index:3;display:flex;align-items:center;pointer-events:none;font-family:"Trebuchet MS",system-ui,sans-serif;font-weight:800;color:#493224}
 .hud{top:max(env(safe-area-inset-top),14px);left:2%;right:2%;justify-content:space-between}
 .brand{width:clamp(164px,21vw,244px);filter:drop-shadow(0 3px #51383058);transform:rotate(-4deg)}
-.brand svg{display:block}
+.brand svg,.brand img{display:block;width:100%;height:auto;pointer-events:none;user-select:none}
 .dock{left:50%;translate:-50% 0;gap:clamp(7px,1.1vw,15px);bottom:max(3.5dvh,env(safe-area-inset-bottom),14px)}
 .hud button,.dock button,dialog button,section button{
  pointer-events:auto;display:flex;align-items:center;gap:9px;justify-content:center;color:#4d3329;
@@ -11,7 +11,7 @@ button{touch-action:manipulation}
  background:linear-gradient(#fff8e4,#ffe6af);box-shadow:inset 0 3px #ffffff70,0 4px #845033,0 6px #462a22,0 10px 14px #3a291f44;
  font-weight:800;white-space:nowrap;transition:transform .16s,filter .2s}
 .hud button:active,.dock button:active,dialog button:active{transform:translateY(3px)}
-.hud .playerTab{border-radius:35px;padding:4px 16px 4px 5px;gap:9px}
+.hud .playerTab{border-radius:10px;padding:4px 14px 4px 5px;gap:9px}
 .playerTab span{overflow:hidden;text-overflow:ellipsis;max-width:22vw}
 .playerTab svg{width:16px}.playerTab img{background:#efbf7e;border:1px solid #5a3b29}
 .dock .round{border-radius:50%;width:50px;padding:0}
@@ -52,11 +52,11 @@ dialog p{line-height:1.55}
 @media(max-height:490px){.brand{width:150px}.hud{top:5px}.dock{bottom:10px}.dock button,.dock .play{min-height:42px;padding:6px 12px;font-size:15px}.dock .round{width:41px;padding:0}}
 @media(prefers-reduced-motion:reduce){dialog[open],.result section{animation:none}}
 .ceki .trash.target{outline:3px dashed #ffdb82;outline-offset:6px;border-radius:14px;background:#ffc64944}
-.ceki .trash.target b{color:#fff;background:#c74a31;border-radius:18px;padding-inline:10px}
+.ceki .trash.target b{color:#fff;background:#c74a31;border-radius:6px;padding-inline:10px}
 .ceki .trash.target b:before{content:"Buang di sini";font-size:14px}
 .ceki .trash.target b{font-size:0}
 .ceki .lifted.card{rotate:0deg}
-.ceki .cekiBadge{position:absolute;z-index:4;right:-5px;top:-10px;transform:rotate(6deg);background:#ffdc68;border:2px solid #623926;color:#572817;font:900 12px/1.2 system-ui;padding:2px 7px;border-radius:12px;box-shadow:0 2px #452a21;pointer-events:none}
+.ceki .cekiBadge{position:absolute;z-index:4;right:-5px;top:-10px;transform:rotate(6deg);background:#ffdc68;border:2px solid #623926;color:#572817;font:900 12px/1.2 system-ui;padding:2px 7px;border-radius:5px;box-shadow:0 2px #452a21;pointer-events:none}
 .ceki .actions .callCeki{background:#ffe064;color:#5f2711;font-size:clamp(16px,2.4vw,22px);animation:callCeki 1s ease-in-out infinite alternate}
 @keyframes callCeki{to{box-shadow:0 0 19px 5px #ffde78}}
 @media(max-width:640px){.ceki .cekiBadge{font-size:10px;top:-7px;padding:1px 4px}}

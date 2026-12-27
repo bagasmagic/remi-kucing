@@ -31,9 +31,9 @@ try{
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.profile).coins),63)
  await click('x');await click('outside');await click('journal');await click('wait3');await click('skip3');await wait('accept3')
  await click('x');await page.waitForTimeout(550);await page.screenshot({path:'night.png'})
- await click('outside');await click('tour');await click('go6');await wait('seat0')
- assert.equal(await page.locator('#roomTitle').textContent(),'Rumah Teman')
- await click('seat0');await wait('enter')
+ await click('outside');await click('tour');await click('go6');await wait('enter')
+ assert.equal(await page.locator('#inside').count(),0)
+ assert.equal(await page.locator('#village canvas').count(),1)
  console.log('Quest, skip to night, friend invitation OK')
  assert.deepEqual(problems,[])
 }finally{await browser.close()}

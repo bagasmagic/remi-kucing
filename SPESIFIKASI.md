@@ -1,5 +1,7 @@
 ﻿**Arsip rancangan awal. Keputusan final untuk versi lokal tercantum di [panduan rilis](README.md).**
 
+> Catatan historis. Lihat [panduan versi lokal](README.md) dan [rencana kerja terbaru](HANDOFF.md) untuk status implementasi dan pengujian.
+
 # Spesifikasi Remi Kucing Kampung
 
 Versi 0.2 • Pendamping [PRD](PRD.md) • Semua keputusan berlabel usulan masih terbuka

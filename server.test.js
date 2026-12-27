@@ -154,3 +154,140 @@ test('Akun Cloud: register, login, sync progres, duplicate/PIN salah ditolak, le
  const lb=await call({op:'leaderboard'})
  assert.ok(lb.list.some(p=>p.name==='KucingBoss'&&p.matchWins===2))
 })
+
+test('Meja online: 6 pemain, 3 dek, dan aturan kampung custom tersimpan & dipakai saat deal',async()=>{
+ const customRules={allowScoopBeforeRun:'none',allowTrisFirst:true,allowBust:false,targetScore:300,valNumber:10}
+ const host=await call({op:'create',private:false,size:6,decks:3,rules:customRules,name:'Host6',avatar:0})
+ assert.equal(host.size,6)
+ assert.equal(host.decks,3)
+ assert.equal(host.rules.allowScoopBeforeRun,'none')
+ assert.equal(host.rules.allowTrisFirst,true)
+ assert.equal(host.rules.allowBust,false)
+ assert.equal(host.rules.targetScore,300)
+ assert.equal(host.rules.valNumber,10)
+
+ // Invalid 8 players with 1 deck rejected
+ await assert.rejects(()=>call({op:'create',private:false,size:8,decks:1,name:'Bad'}),/tidak valid/)
+
+ const guests=[]
+ for(let i=1;i<6;i++){
+  guests.push(await call({op:'join',code:host.code,name:'G'+i,avatar:i%5}))
+ }
+ const started=await call({op:'start',code:host.code,token:host.token})
+ assert.equal(started.game.players.length,6)
+ assert.equal(started.game.decks,3)
+ assert.equal(started.game.deck,52*3-7*6-1)
+ assert.equal(started.game.rules.allowScoopBeforeRun,'none')
+ assert.equal(started.game.rules.targetScore,300)
+
+ // Cleanup
+ await call({op:'leave',code:host.code,token:host.token})
+ for(const g of guests)await call({op:'leave',code:host.code,token:g.token})
+})
+
+test('Countdown pasca-ronde dan skip saat semua pemain tekan Lanjut',async()=>{
+ const host=await call({op:'create',private:false,size:2,decks:1,name:'H1',avatar:0})
+ const guest=await call({op:'join',code:host.code,name:'G1',avatar:1})
+ let st=await call({op:'start',code:host.code,token:host.token})
+ // Play turns until round ends (e.g. deck exhausted)
+ let safety=0
+ while(st.game.phase!=='end'&&safety++<200){
+  const cur=st.game.turn===0?host:guest
+  const gv=await call({op:'poll',code:host.code,token:cur.token,v:st.v})
+  if(gv.game.phase==='end'){st=gv;break}
+  if(gv.game.phase==='ceki'){
+   st=await call({op:'move',code:host.code,token:cur.token,v:gv.v,a:'ceki'})
+  }else if(gv.game.phase==='draw'){
+   st=await call({op:'move',code:host.code,token:cur.token,v:gv.v,a:'draw'})
+  }else{
+   const h=gv.game.players[gv.game.me].hand
+   st=await call({op:'move',code:host.code,token:cur.token,v:gv.v,a:'discard',c:h[0]})
+  }
+ }
+ assert.equal(st.game.phase,'end')
+ assert.ok(st.nextAt>st.now)
+ assert.equal(st.readyCount,0)
+ assert.equal(st.readyTotal,2)
+ // First player presses Lanjut -> waits for second player
+ const r1=await call({op:'next',code:host.code,token:host.token})
+ assert.equal(r1.game.phase,'end')
+ assert.equal(r1.readyCount,1)
+ assert.equal(r1.iAmReady,true)
+ // Second player presses Lanjut -> skips countdown immediately into round 2
+ const r2=await call({op:'next',code:host.code,token:guest.token})
+ assert.equal(r2.game.phase,'draw')
+ assert.equal(r2.game.round,2)
+ assert.equal(r2.nextAt,0)
+ assert.equal(r2.readyCount,0)
+ // Cleanup
+ await call({op:'leave',code:host.code,token:host.token})
+ await call({op:'leave',code:host.code,token:guest.token})
+})
+
+test('Status online menghitung pemain unik termasuk di dalam room tanpa duplikat',async()=>{
+ const o1=await call({op:'online',playerId:'PLR-ONL001'})
+ const o2=await call({op:'online',playerId:'PLR-ONL002'})
+ assert.ok(o2.online>=o1.online+1)
+ const before=o2.online
+ // Same playerId creating a room must not double-count
+ const room=await call({op:'create',private:false,size:2,decks:1,playerId:'PLR-ONL001',name:'Onl1',avatar:0})
+ const o3=await call({op:'online',playerId:'PLR-ONL001'})
+ assert.equal(o3.online,before)
+ // New player joining room increments count by 1
+ await call({op:'join',code:room.code,playerId:'PLR-ONL003',name:'Onl3',avatar:1})
+ const o4=await call({op:'online',playerId:'PLR-ONL002'})
+ assert.equal(o4.online,before+1)
+ await call({op:'leave',code:room.code,token:room.token})
+})
+
+test('Fitur teman: cari, daftar status online, simpan profil, dan undangan langsung',async()=>{
+ const a=await call({op:'register',username:'SobatA',pin:'1234',avatar:1})
+ const b=await call({op:'register',username:'SobatB',pin:'1234',avatar:2})
+ // Ping B so B is online, A stays offline for lookup test initially
+ await call({op:'online',playerId:b.profile.playerId,name:b.profile.name,avatar:b.profile.avatar})
+ // Find by username and by playerId
+ const f1=await call({op:'friend_find',query:'sobatb',playerId:a.profile.playerId,name:a.profile.name})
+ assert.equal(f1.playerId,b.profile.playerId)
+ assert.equal(f1.online,true)
+ const f2=await call({op:'friend_find',query:a.profile.playerId,playerId:b.profile.playerId,name:b.profile.name})
+ assert.equal(f2.playerId,a.profile.playerId)
+ // Self / unknown rejected
+ await assert.rejects(()=>call({op:'friend_find',query:'SobatA',playerId:a.profile.playerId}),/diri sendiri/)
+ await assert.rejects(()=>call({op:'friend_find',query:'TidakAda99',playerId:a.profile.playerId}),/tidak ditemukan/)
+ // Persist friends in profile_save / profile_get
+ await call({op:'profile_save',authToken:a.authToken,profile:{...a.profile,friends:[b.profile.playerId]}})
+ const fetched=await call({op:'profile_get',authToken:a.authToken})
+ assert.deepEqual(fetched.profile.friends,[b.profile.playerId])
+ // friends_list returns online status sorted online first
+ const fl=await call({op:'friends_list',ids:[a.profile.playerId,b.profile.playerId],playerId:b.profile.playerId,name:b.profile.name})
+ assert.equal(fl.list.length,2)
+ assert.equal(fl.list[0].online,true)
+ // Direct invite flow: A creates room, invites B -> B receives invite in op:'online' -> dismiss clears it
+ const rm=await call({op:'create',private:false,size:2,decks:1,playerId:a.profile.playerId,name:a.profile.name,avatar:a.profile.avatar})
+ await call({op:'invite_send',toPlayerId:b.profile.playerId,code:rm.code,playerId:a.profile.playerId,name:a.profile.name,avatar:a.profile.avatar})
+ const inbox=await call({op:'online',playerId:b.profile.playerId,name:b.profile.name,avatar:b.profile.avatar})
+ assert.equal(inbox.invites.length,1)
+ assert.equal(inbox.invites[0].code,rm.code)
+ assert.equal(inbox.invites[0].fromId,a.profile.playerId)
+ await call({op:'invite_dismiss',inviteId:inbox.invites[0].id,playerId:b.profile.playerId})
+ const inboxAfter=await call({op:'online',playerId:b.profile.playerId,name:b.profile.name,avatar:b.profile.avatar})
+ assert.equal(inboxAfter.invites.length,0)
+ await call({op:'leave',code:rm.code,token:rm.token})
+})
+
+test('Lemari menyimpan avatar dan aksesori, perubahan tamu terlihat tanpa mengubah rumah',async()=>{
+ const reg=await call({op:'register',username:'KumisTujuh',pin:'2580',avatar:7})
+ await call({op:'profile_save',authToken:reg.authToken,profile:{...reg.profile,accessory:2,outfit:3,outfits:[3]}})
+ const {profile}=await call({op:'login',username:'KumisTujuh',pin:'2580'})
+ assert.deepEqual([profile.avatar,profile.accessory,profile.outfit],[7,2,3])
+ const host=await call({op:'create',private:true,size:2,decks:1,name:'Pemilik',playerId:'PLR-CAC123',houseCode:'CAC123',decor:[1,4]})
+ const {code}=host
+ const guest=await call({op:'join',code,name:profile.name,playerId:profile.playerId,avatar:profile.avatar,outfit:3,accessory:2})
+ const token=guest.token
+ await call({op:'poll',code,token,outfit:0,accessory:1})
+ await assert.rejects(()=>call({op:'style',code,token,decor:[2]}),/tuan rumah/)
+ const view=await call({op:'poll',code,token:host.token})
+ const other=view.members[guest.me]
+ assert.deepEqual([other.avatar,other.outfit,other.accessory],[7,0,1])
+ assert.deepEqual(view.decor,[1,4])
+})

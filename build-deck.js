@@ -49,8 +49,7 @@ function court(r,t,color){
 function face(r,t){
  const color=t===1||t===2?'#c12332':dark
  const idx=at(4,5,1,index(r,t,color))
- const trim=path('M46 9H102Q111 9 111 18V50M50 13H101Q107 13 107 19V43','none','#d2a560',1.3)
- const sides=idx+trim
+ const sides=idx
  const center=r>=10?court(r,t,color):
  (r===0?circle(0,0,36,'#ebc278')+circle(0,0,33,'#fff4d4'):'')+
  at(0,0,r===0?1.65:1.46,path(marks[t],color))+

@@ -1,13 +1,92 @@
-﻿export const rank=c=>c%13+1, suit=c=>Math.floor(c%52/13), value=c=>rank(c)==1?15:rank(c)>=11?10:5
+﻿export const DEFAULT_RULES={
+ allowScoopBeforeRun:'seri',
+ allowTrisFirst:false,
+ allowFourAcesOpen:false,
+ allowJokerFirstRun:false,
+ allowJokerScoop:false,
+ allowBust:true,
+ maxHand:7,
+ targetScore:500,
+ valNumber:5,
+ valCourt:10,
+ valAce:15,
+ jokerPenalty:25,
+ bonusNumber:50,
+ bonusCourt:100,
+ bonusAce:150,
+ bonusJoker:250,
+ allowNegativeScore:true,
+ noRunForfeit:true
+}
+
+export const RULE_PRESETS={
+ standar:{label:'Standar Remi Ceki',rules:{...DEFAULT_RULES}},
+ santai:{label:'Kampung Santai (Bebas Keruk)',rules:{...DEFAULT_RULES,allowScoopBeforeRun:'any',allowTrisFirst:true,allowJokerFirstRun:true,noRunForfeit:false,targetScore:300}},
+ ketat:{label:'Kampung Ketat (Wajib Seri Dulu)',rules:{...DEFAULT_RULES,allowScoopBeforeRun:'none',allowNegativeScore:true,jokerPenalty:50,targetScore:500}},
+ panjang:{label:'Permainan Panjang (1500 Poin)',rules:{...DEFAULT_RULES,targetScore:1500}},
+ cepat:{label:'Ronde Cepat (250 Poin)',rules:{...DEFAULT_RULES,targetScore:250}}
+}
+
+const clampInt=(v,min,max,def)=>{
+ const n=Number(v)
+ if(!Number.isFinite(n))return def
+ return Math.max(min,Math.min(max,Math.round(n)))
+}
+
+export function normalizeRules(raw){
+ const r=raw&&typeof raw==='object'?raw:{}
+ const scoop=['seri','any','none'].includes(r.allowScoopBeforeRun)?r.allowScoopBeforeRun:DEFAULT_RULES.allowScoopBeforeRun
+ return {
+  allowScoopBeforeRun:scoop,
+  allowTrisFirst:typeof r.allowTrisFirst==='boolean'?r.allowTrisFirst:DEFAULT_RULES.allowTrisFirst,
+  allowFourAcesOpen:typeof r.allowFourAcesOpen==='boolean'?r.allowFourAcesOpen:DEFAULT_RULES.allowFourAcesOpen,
+  allowJokerFirstRun:typeof r.allowJokerFirstRun==='boolean'?r.allowJokerFirstRun:DEFAULT_RULES.allowJokerFirstRun,
+  allowJokerScoop:typeof r.allowJokerScoop==='boolean'?r.allowJokerScoop:DEFAULT_RULES.allowJokerScoop,
+  allowBust:typeof r.allowBust==='boolean'?r.allowBust:DEFAULT_RULES.allowBust,
+  maxHand:clampInt(r.maxHand,7,15,DEFAULT_RULES.maxHand),
+  targetScore:clampInt(r.targetScore,100,5000,DEFAULT_RULES.targetScore),
+  valNumber:clampInt(r.valNumber,1,50,DEFAULT_RULES.valNumber),
+  valCourt:clampInt(r.valCourt,1,50,DEFAULT_RULES.valCourt),
+  valAce:clampInt(r.valAce,1,100,DEFAULT_RULES.valAce),
+  jokerPenalty:clampInt(r.jokerPenalty,0,100,DEFAULT_RULES.jokerPenalty),
+  bonusNumber:clampInt(r.bonusNumber,0,500,DEFAULT_RULES.bonusNumber),
+  bonusCourt:clampInt(r.bonusCourt,0,500,DEFAULT_RULES.bonusCourt),
+  bonusAce:clampInt(r.bonusAce,0,500,DEFAULT_RULES.bonusAce),
+  bonusJoker:clampInt(r.bonusJoker,0,1000,DEFAULT_RULES.bonusJoker),
+  allowNegativeScore:typeof r.allowNegativeScore==='boolean'?r.allowNegativeScore:DEFAULT_RULES.allowNegativeScore,
+  noRunForfeit:typeof r.noRunForfeit==='boolean'?r.noRunForfeit:DEFAULT_RULES.noRunForfeit
+ }
+}
+
+export function minDecksFor(players){
+ for(let d=1;d<=4;d++)if(52*d-7*players-1>=6)return d
+ return 4
+}
+
+export function rulesSummary(rules){
+ const r=normalizeRules(rules)
+ const scoop={seri:'Keruk: Seri',any:'Keruk: Bebas',none:'Keruk: Setelah Seri'}[r.allowScoopBeforeRun]
+ const bust=r.allowBust?'Ngebom >'+r.maxHand:'Tanpa Ngebom'
+ return 'Target '+r.targetScore+', '+scoop+', '+bust+(r.allowTrisFirst?', Boleh Tris Dulu':'')+(r.allowFourAcesOpen?', 4 As Pembuka':'')+(r.allowJokerFirstRun?', Boleh Joker Awal':'')+(r.allowJokerScoop?', Keruk Joker':'')+(!r.allowNegativeScore?', Skor Min 0':'')
+}
+
+export const rank=c=>c%13+1, suit=c=>Math.floor(c%52/13)
+export const value=(c,rules=DEFAULT_RULES)=>rank(c)==1?rules.valAce:rank(c)>=11?rules.valCourt:rules.valNumber
 export const label=c=>'A23456789TJQK'[c%13].replace('T','10')+'♣♦♥♠'[suit(c)]
 const sum=a=>a.reduce((x,y)=>x+y,0), hasRun=p=>p.groups.some(g=>g.run)
+const isFourAces=g=>!!g&&!g.run&&g.ids.length===4&&g.faces.every(c=>rank(c)===1)
+const isBaseMeld=(g,rules=DEFAULT_RULES)=>!!g&&(g.run||(rules.allowFourAcesOpen&&isFourAces(g)))
+const hasBase=(p,rules=DEFAULT_RULES)=>p.groups.some(g=>isBaseMeld(g,rules))
+const isOpened=(p,rules=DEFAULT_RULES)=>rules.allowTrisFirst?p.groups.length>0:hasBase(p,rules)
+const canUseWild=(p,rules=DEFAULT_RULES)=>rules.allowJokerFirstRun||isOpened(p,rules)
+
 export function meld(ids,j,wild,decks=1,closing=false){
  const real=ids.filter(c=>rank(c)!==j), ws=ids.filter(c=>rank(c)===j)
  if(ids.length<3||real.length<2||ws.length>1||ws.length&&!wild||new Set(ids).size!==ids.length)return
  const first=real[0], r=rank(first)
  const sameRank=ids.length<=4&&real.every(c=>rank(c)===r)
  const repeated=new Set(real.map(c=>c%52)).size!==real.length
- if(repeated&&!(decks===2&&sameRank&&(ids.length===4||closing&&ids.length===3&&!ws.length)))return
+ if(repeated&&!(decks>=2&&sameRank))return
  if(sameRank){
   const faces=[...real]
   if(ws.length)faces.push([0,13,26,39].find(x=>!real.some(c=>suit(c)===x/13))+r-1)
@@ -34,7 +113,7 @@ function* candidates(h,n,j,required){
  if(h.length<=11){yield* choose(h,n);return}
  const uniq=[...new Map([...h, ...h.filter(x=>x===required)].map(c=>[c%52,c])).values()]
  const wild=uniq.filter(c=>rank(c)===j).sort((a,b)=>Number(b===required)-Number(a===required)).slice(0,1)
- for(let r=1;r<=13&&n<=4;r++)if(r!==j)yield* choose([...(n===4?h:uniq).filter(c=>rank(c)===r),...wild],n)
+ for(let r=1;r<=13&&n<=4;r++)if(r!==j)yield* choose([...h.filter(c=>rank(c)===r),...wild],n)
  for(let t=0;t<4;t++){
   for(let r=2;r+n<=11;r++){
    const cards=uniq.filter(c=>suit(c)===t&&rank(c)>=r&&rank(c)<r+n&&rank(c)!==j)
@@ -47,80 +126,90 @@ function* candidates(h,n,j,required){
  }
 }
 // A legal set is not necessarily a legal opening. A discard also needs
-// two adjacent cards that were already in this player's hand.
-function canOpen(m,original){
- return m.run&&(!original||m.ids.some((c,i)=>i>0&&original.includes(c)&&original.includes(m.ids[i-1])))
+// two adjacent cards that were already in this player's hand under default rules.
+function canOpen(m,original,rules=DEFAULT_RULES){
+ if(original!=null){
+  if(rules.allowScoopBeforeRun==='none')return false
+  if(rules.allowScoopBeforeRun==='any')return true
+  if(rules.allowTrisFirst&&!m.run)return true
+  if(rules.allowFourAcesOpen&&isFourAces(m))return true
+  return m.run&&m.ids.some((c,i)=>i>0&&original.includes(c)&&original.includes(m.ids[i-1]))
+ }
+ return rules.allowTrisFirst?true:isBaseMeld(m,rules)
 }
 export const openingHint='Turunkan Seri tanpa Joker dulu. Tris boleh setelahnya.'
-function options(p,j,required,original,closingCard){
- const out=[],h=p.hand,opened=hasRun(p)
+function options(p,j,required,original,closingCard,rules=DEFAULT_RULES){
+ const out=[],h=p.hand,opened=isOpened(p,rules),wild=canUseWild(p,rules)&&(required==null||closingCard!=null||rules.allowJokerScoop)
  for(let n=3;n<=Math.min(h.length,9);n++){
   for(const ids of candidates(h,n,j,required)){
    if(required!=null&&!ids.includes(required))continue
-   const m=meld(ids,j,opened,p.decks,ids.includes(closingCard))
-   if(!m||(!opened&&!canOpen(m,required==null?null:original)))continue
+   const m=meld(ids,j,wild,p.decks,closingCard!=null)
+   if(!m||(!opened&&!canOpen(m,required==null?null:original,rules)))continue
    out.push({m,used:ids})
   }
  }
- return out.sort((a,b)=>Number(b.m.run)-Number(a.m.run)||b.used.length-a.used.length)
+ return out.sort((a,b)=>Number(isBaseMeld(b.m,rules))-Number(isBaseMeld(a.m,rules))||b.used.length-a.used.length)
 }
 function apply(p,o){
  return {...p,groups:[...p.groups,o.m],hand:p.hand.filter(c=>!o.used.includes(c))}
 }
 // Evaluate the exact physical cards selected by the user, even when the
 // bot's candidate generator collapses equivalent copies in a large hand.
-export function manualOption(p,j,ids){
- const opened=hasRun(p)
- const m=meld(ids,j,opened,p.decks)
- if(m&&(opened||m.run))return {m,used:ids}
+export function manualOption(p,j,ids,rules=DEFAULT_RULES){
+ const opened=isOpened(p,rules),wild=canUseWild(p,rules)
+ const m=meld(ids,j,wild,p.decks)
+ if(m&&(opened||rules.allowTrisFirst||isBaseMeld(m,rules)))return {m,used:ids}
 }
-export function takePlan(p,j,extra,picks=null){
+export function takePlan(p,j,extra,picks=null,rules=DEFAULT_RULES){
  if(!extra.length)return
+ const opened=isOpened(p,rules),wild=rules.allowJokerScoop&&canUseWild(p,rules)
+ if(!opened&&rules.allowScoopBeforeRun==='none')return
  const start={...p,hand:[...p.hand,...extra]}
  if(picks!=null){
   if(!Array.isArray(picks)||new Set(picks).size!==picks.length||!picks.every(x=>p.hand.includes(x)))return
-  const target=extra[0],used=[...picks,target],wild=hasRun(p)
+  const target=extra[0],used=[...picks,target]
   if(start.hand.length-used.length<2)return
   const m=meld(used,j,wild,p.decks)
   if(m){
-   const ok=wild||canOpen(m,picks)
+   const ok=opened||canOpen(m,picks,rules)
    if(ok)return apply(start,{m,used})
   }
   return
  }
  // Cards above the target join the hand only after the target is justified.
- const opts=options({...p,hand:[...p.hand,extra[0]]},j,extra[0],p.hand)
+ const opts=options({...p,hand:[...p.hand,extra[0]]},j,extra[0],p.hand,undefined,rules)
   .filter(o=>start.hand.length-o.used.length>=2)
  if(!opts.length)return
  return apply(start,opts[0])
 }
-export function plan(p,j,extra=[],win=false,deckDraw=false,trace=null,minKeep=2){
+export function plan(p,j,extra=[],win=false,deckDraw=false,trace=null,minKeep=2,rules=DEFAULT_RULES){
  if(win&&p.hand.length<2)return
  const start={...p,hand:[...p.hand,...extra]}
+ const maxBonus=Math.max(rules.bonusNumber,rules.bonusCourt,rules.bonusAce,rules.bonusJoker)
  let best, budget=win&&start.hand.length<=8?Infinity:250
  const seen=new Set()
  function search(q,first,opening){
   if(--budget<0)return
   if(!first||!extra.length){
-   if(q.hand.length>=(win?1:minKeep)&&(!win||q.hand.length===1&&hasRun(q)&&!q.hand.includes(extra[0]))){
-    if(!best||q.hand.length<best.hand.length||win&&closingBonus(q.hand[0],j)>closingBonus(best.hand[0],j)){
+   if(q.hand.length>=(win?1:minKeep)&&(!win||q.hand.length===1&&isOpened(q,rules)&&!q.hand.includes(extra[0]))){
+    if(!best||q.hand.length<best.hand.length||win&&closingBonus(q.hand[0],j,rules)>closingBonus(best.hand[0],j,rules)){
      best=q
      if(trace)trace.first=opening
     }
    }
   }
-  if(!win&&q.hand.length<=minKeep||q.hand.length<=1||win&&best&&closingBonus(best.hand[0],j)===250)return
+  if(!win&&q.hand.length<=minKeep||q.hand.length<=1||win&&best&&closingBonus(best.hand[0],j,rules)===maxBonus)return
   const key=JSON.stringify([q.hand,q.groups.map(g=>g.ids)])
   if(seen.has(key))return
   seen.add(key)
   // A complete run already in hand can be laid before taking the discard.
-  const openFirst=win&&first&&!deckDraw&&!hasRun(p)
-  const choices=options(q,j,first&&!deckDraw&&!openFirst?extra[0]:null,deckDraw?null:p.hand,win?extra[0]:undefined)
+  const openFirst=win&&first&&!deckDraw&&!isOpened(p,rules)
+  const choices=options(q,j,first&&!deckDraw&&!openFirst?extra[0]:null,deckDraw?null:p.hand,win?extra[0]:undefined,rules)
   // Prefer complete melds over extending the newly opened run with a Joker.
   if(win)choices.sort((a,b)=>b.used.length-a.used.length)
   for(const o of choices){
-   if(openFirst&&o.used.includes(extra[0])&&!canOpen(o.m,p.hand))continue
-   if(budget<0||win&&best&&closingBonus(best.hand[0],j)===250)break
+   if(openFirst&&o.used.includes(extra[0])&&!canOpen(o.m,p.hand,rules))continue
+   if(budget<0||win&&best&&closingBonus(best.hand[0],j,rules)===maxBonus)break
    // options() checks the current groups, so a natural run completed by
    // the incoming card unlocks Joker use for subsequent groups only.
    if(o.used.length<q.hand.length)search(apply(q,o),false,opening||o)
@@ -131,21 +220,23 @@ export function plan(p,j,extra=[],win=false,deckDraw=false,trace=null,minKeep=2)
 }
 // Only public cards and the player's own hand are known. Do not inspect
 // opponents' hands or deck order to determine a wait.
-// Enumerate hypothetical faces, not actual hidden cards. A stock draw can
-// complete a gap even when the very same discard cannot open a first run.
+// Enumerate hypothetical faces, not actual hidden cards. Use a synthetic ID
+// above all physical cards in any deck count (1..4).
 export function* winningFaces(p,s){
- if(p.bust||p.hand.length<2||p.hand.length>7||(!hasRun(p)&&p.hand.length<3))return
+ const r=s.rules||DEFAULT_RULES
+ const synth=52*Math.max(2,s.decks)
+ if(p.bust||p.hand.length<2||(r.allowBust&&p.hand.length>r.maxHand)||(!isOpened(p,r)&&p.hand.length<3))return
  const seen=new Uint8Array(52)
  for(const c of [...p.hand,...s.pile])seen[c%52]++
  for(const other of s.players)for(const g of other.groups)for(const c of g.ids)seen[c%52]++
  for(let i=0;i<52;i++){
   if(seen[i]>=s.decks)continue
-  if(plan(p,s.j,[104+i],true,true))yield i
+  if(plan(p,s.j,[synth+i],true,true,null,2,r))yield i
  }
 }
-export function capturePlan(p,j,card,picks=[]){
+export function capturePlan(p,j,card,picks=[],rules=DEFAULT_RULES){
  if(!p.set||rank(card)===j)return
- const q=plan(p,j,[card],true)
+ const q=plan(p,j,[card],true,false,null,2,rules)
  if(!q||!picks.length)return q
  const ids=q.groups.find(g=>g.ids.includes(card))?.ids||[]
  if(new Set(picks).size===picks.length&&picks.every(x=>p.hand.includes(x)&&ids.includes(x))&&
@@ -155,18 +246,20 @@ export function waiting(p,s){
  return !winningFaces(p,s).next().done
 }
 function privateWaits(p,s){
+ const r=s.rules||DEFAULT_RULES
+ const synth=52*Math.max(2,s.decks)
  const result=[]
  let joker=false
  for(const card of winningFaces(p,s)){
   const wild=rank(card)===s.j
   if(wild&&joker)continue
   if(wild)joker=true
-  const catchable=!wild&&!!plan(p,s.j,[104+card],true)
+  const catchable=!wild&&!!plan(p,s.j,[synth+card],true,false,null,2,r)
   result.push({card:wild?'Joker':label(card),catchable})
  }
  return result
 }
-export const wouldBust=count=>count-1>7
+export const wouldBust=(count,rules=DEFAULT_RULES)=>rules.allowBust?count-1>rules.maxHand:false
 export const TURN_MS=75000
 export const botDelay=(phase,tempo='normal')=>{
  const delay=phase==='draw'?2200:phase==='ceki'?2400:2600
@@ -177,11 +270,12 @@ export function expireTurn(s,now=Date.now()){
  const seat=s.turn
  // Each lay removes at least one card, even after a deep scoop.
  for(let n=0;n<52*s.decks+3&&s.turn===seat&&s.phase!=='end';n++)bot(s,true)
- if(s.phase!=='end')s.note='Waktu habis · '+s.note
+ if(s.phase!=='end')s.note='Waktu habis: '+s.note
  return true
 }
-export function deal(players,decks=1,round=1){
- if(![1,2].includes(decks)||players.length<2||players.length>5)throw Error('Meja tidak valid')
+export function deal(players,decks=1,round=1,rules=null){
+ if(!Number.isInteger(decks)||decks<1||decks>4||players.length<2||players.length>8||52*decks-7*players.length-1<6)throw Error('Meja tidak valid')
+ const normRules=normalizeRules(rules)
  const deck=Array.from({length:52*decks},(_,i)=>i)
  for(let i=deck.length-1;i;i--){
   const k=crypto.getRandomValues(new Uint32Array(1))[0]%(i+1)
@@ -192,13 +286,13 @@ export function deal(players,decks=1,round=1){
  const seats=players.map(({name,avatar,outfit=0,score=0,bot=false})=>({name,avatar,outfit,score,bot,decks,turns:0,hand:[],groups:[],fine:0}))
  for(let pass=0;pass<7;pass++)for(const seat of seats)seat.hand.push(deck.pop())
  const open=deck.splice(deck.findLastIndex(c=>rank(c)!==1),1)[0]
- return {deadline:Date.now()+TURN_MS,players:seats,deck,pile:[open],j:rank(open),round,decks,turn:(round-1)%players.length,phase:'draw',note:'Ronde dimulai'}
+ return {deadline:Date.now()+TURN_MS,players:seats,deck,pile:[open],j:rank(open),round,decks,rules:normRules,turn:(round-1)%players.length,phase:'draw',note:'Ronde dimulai'}
 }
 function deckClose(s){
  if(s.phase!=='discard'||s.drawn==null||!s.wasSet||s.took)return
  const p=s.players[s.turn]
  if(!p.hand.includes(s.drawn))return
- return plan({...p,hand:p.hand.filter(c=>c!==s.drawn)},s.j,[s.drawn],true,true)
+ return plan({...p,hand:p.hand.filter(c=>c!==s.drawn)},s.j,[s.drawn],true,true,null,2,s.rules||DEFAULT_RULES)
 }
 export function view(s,i){
  const p=s.players[i]
@@ -208,30 +302,33 @@ export function view(s,i){
 export function spectatorView(s){
  return {...s,revealedCover:s.phase==='end'?s.closed:undefined,me:-1,waits:[],deck:s.deck.length,closed:undefined,drawn:undefined,offer:undefined,players:s.players.map(p=>({...p,hand:s.phase==='end'?p.hand:p.hand.length}))}
 }
-export function closingBonus(c,j){
+export function closingBonus(c,j,rules=DEFAULT_RULES){
  if(c==null)return 0
  const r=rank(c)
- return r===j?250:r===1?150:r>=11?100:50
+ return r===j?rules.bonusJoker:r===1?rules.bonusAce:r>=11?rules.bonusCourt:rules.bonusNumber
 }
-export const leftoverValue=(c,j)=>rank(c)===j?25:value(c)
+export const leftoverValue=(c,j,rules=DEFAULT_RULES)=>rank(c)===j?rules.jokerPenalty:value(c,rules)
 function finish(s,w,reason){
+ const r=s.rules||DEFAULT_RULES
  s.phase='end';delete s.drawn;delete s.took;delete s.wasSet;s.note=reason;s.winner=w
  for(const p of s.players){
-  const total=sum(p.groups.flatMap(g=>g.faces.map(value)))
-  p.plus=hasRun(p)?total:0
-  p.minus=total-p.plus+sum(p.hand.map(c=>leftoverValue(c,s.j)))
-  p.bonus=p===s.players[w]?closingBonus(s.closed,s.j):0
-  p.delta=p.plus+p.bonus-p.minus-p.fine;p.score=Math.max(0,p.score+p.delta)
+  const total=sum(p.groups.flatMap(g=>g.faces.map(c=>value(c,r))))
+  p.plus=(!r.noRunForfeit||hasBase(p,r))?total:0
+  p.minus=total-p.plus+sum(p.hand.map(c=>leftoverValue(c,s.j,r)))
+  p.bonus=p===s.players[w]?closingBonus(s.closed,s.j,r):0
+  p.delta=p.plus+p.bonus-p.minus-p.fine
+  p.score=r.allowNegativeScore?p.score+p.delta:Math.max(0,p.score+p.delta)
  }
  const top=Math.max(...s.players.map(p=>p.score))
- if(top>=500&&s.players.filter(p=>p.score===top).length===1)s.champ=s.players.findIndex(p=>p.score===top)
+ if(top>=r.targetScore&&s.players.filter(p=>p.score===top).length===1)s.champ=s.players.findIndex(p=>p.score===top)
 }
 function close(s,i,q,winningCard,victim){
+ const r=s.rules||DEFAULT_RULES
  s.winningCard=winningCard;q.set=false
  s.closed=q.hand.pop()
  if(victim!=null)s.catchReveal={from:victim,hand:[...s.players[i].hand],cover:s.closed}
  s.players[i]=q
- if(victim!=null){const v=s.players[victim];v.fine+=closingBonus(s.closed,s.j);v.caught=true}
+ if(victim!=null){const v=s.players[victim];v.fine+=closingBonus(s.closed,s.j,r);v.caught=true}
  finish(s,i,q.name+(victim==null?' tutup dari dek':' menangkap '+s.players[victim].name))
 }
 function afterDiscard(s,i,c){
@@ -266,6 +363,7 @@ export function step(s,i,a,c){
 }
 function perform(s,i,a,c){
  if(s.turn!==i||s.phase==='end')throw Error('Di luar giliran')
+ const r=s.rules||DEFAULT_RULES
  const p=s.players[i],ps=s.players
  p.decks??=s.decks
  if(s.phase==='ceki'){
@@ -276,17 +374,17 @@ function perform(s,i,a,c){
  }
   if(a==='manual'){
    if(!Array.isArray(c)||new Set(c).size!==c.length||!c.every(x=>p.hand.includes(x))||p.hand.length-c.length<(s.phase==='draw'?1:2))throw Error(s.phase==='draw'?'Sisakan kartu untuk dibuang':'Sisakan dua kartu sebelum buang')
-   const o=manualOption(p,s.j,c)
+   const o=manualOption(p,s.j,c,r)
    if(!o){
-    if(!hasRun(p)&&c.some(x=>rank(x)===s.j))throw Error('Seri pertama tidak boleh memakai Joker')
-    if(!hasRun(p))throw Error(openingHint)
+    if(!isOpened(p,r)&&!r.allowJokerFirstRun&&c.some(x=>rank(x)===s.j))throw Error('Seri pertama tidak boleh memakai Joker')
+    if(!isOpened(p,r)&&!r.allowTrisFirst)throw Error(r.allowFourAcesOpen?'Turunkan Seri tanpa Joker atau 4 As dulu. Tris biasa boleh setelahnya.':openingHint)
     throw Error('Kombinasi belum sah')
    }
-   if(s.phase==='draw'&&!o.m.run)throw Error('Sebelum ambil, pilih Seri')
+   if(s.phase==='draw'&&!isBaseMeld(o.m,r)&&!r.allowTrisFirst)throw Error(r.allowFourAcesOpen?'Sebelum ambil, pilih Seri atau 4 As':'Sebelum ambil, pilih Seri')
    const laid=apply(p,o)
-   if(s.offer&&!plan(laid,s.j,[s.offer.card],true))delete s.offer
+   if(s.offer&&!plan(laid,s.j,[s.offer.card],true,false,null,2,r))delete s.offer
    if(s.wasSet)s.laidAfterDraw=true
-   ps[i]=laid;s.note=p.name+(o.m.run?' turun Seri ':' turun Tris ')+meldLabel(o.m,s.j);return
+   ps[i]=laid;s.note=p.name+(o.m.run?' turun Seri ':isFourAces(o.m)?' turun 4 As ':' turun Tris ')+meldLabel(o.m,s.j);return
   }
  if(s.phase==='draw'){
   if(a==='draw'){
@@ -303,7 +401,7 @@ function perform(s,i,a,c){
    if(k<0)throw Error('Kartu tidak ada di sampah')
    if(k<=s.pile.findLastIndex(x=>rank(x)===s.j))throw Error('Sampah terkunci')
    if(s.offer?.to===i&&s.offer.card===card&&k===s.pile.length-1&&p.set){
-    const result=capturePlan(p,s.j,card,picks??[])
+    const result=capturePlan(p,s.j,card,picks??[],r)
     if(result){
      const victim=s.offer.from
      delete s.offer;s.pile.pop()
@@ -311,14 +409,15 @@ function perform(s,i,a,c){
     }
    }
    if(!s.deck.length)throw Error('Dek habis')
+   if(!isOpened(p,r)&&r.allowScoopBeforeRun==='none')throw Error('Harus punya Seri turun dulu sebelum boleh keruk')
    const extra=s.pile.slice(k)
-   const q=takePlan(p,s.j,extra,picks)
+   const q=takePlan(p,s.j,extra,picks,r)
    if(!q){
-    if(picks&&!hasRun(p)&&picks.some(x=>rank(x)===s.j))throw Error('Seri pertama tidak boleh memakai Joker')
+    if(picks&&!isOpened(p,r)&&!r.allowJokerFirstRun&&picks.some(x=>rank(x)===s.j))throw Error('Seri pertama tidak boleh memakai Joker')
+    if(picks&&!r.allowJokerScoop&&picks.some(x=>rank(x)===s.j))throw Error('Tidak boleh mengeruk memakai bekal Joker')
     throw Error('Kartu sasaran harus langsung turun')
    }
-   
-   delete s.offer;q.set=false;s.pile.splice(k);ps[i]=q;s.phase='discard';s.took=true;s.note=p.name+' makan '+label(card)+(extra.length>1?' · keruk '+extra.length+' kartu':'')
+   delete s.offer;q.set=false;s.pile.splice(k);ps[i]=q;s.phase='discard';s.took=true;s.note=p.name+' makan '+label(card)+(extra.length>1?' (keruk '+extra.length+' kartu)':'')
    return
   }
  }else{
@@ -328,16 +427,16 @@ function perform(s,i,a,c){
    return close(s,i,q,s.drawn)
   }
   if(a==='lay'){
-   const q=plan(p,s.j)
-   if(!q||q.hand.length===p.hand.length)throw Error(hasRun(p)?'Belum ada kombinasi':openingHint)
+   const q=plan(p,s.j,[],false,false,null,2,r)
+   if(!q||q.hand.length===p.hand.length)throw Error(isOpened(p,r)?'Belum ada kombinasi':openingHint)
    delete s.wasSet;ps[i]=q;return
   }
   if(a==='discard'&&p.hand.includes(c)&&p.hand.length>1){
-   const bust=s.took&&wouldBust(p.hand.length)
+   const bust=s.took&&wouldBust(p.hand.length,r)
    p.hand.splice(p.hand.indexOf(c),1);s.pile.push(c);p.set=false
    if(bust){
     p.bust=true
-    return finish(s,null,p.name+' Ngebom · tersisa '+p.hand.length+' kartu')
+    return finish(s,null,p.name+' Ngebom (tersisa '+p.hand.length+' kartu)')
    }
    s.note=p.name+' buang '+label(c)
    if(rank(c)!==s.j){
@@ -345,7 +444,7 @@ function perform(s,i,a,c){
     while(k!==i&&ps[k].bust)k=(k+1)%ps.length
     const t=ps[k]
     if(k!==i&&t.set){
-     const q=plan(t,s.j,[c],true)
+     const q=plan(t,s.j,[c],true,false,null,2,r)
      if(q)s.offer={from:i,to:k,card:c}
     }
    }
@@ -369,7 +468,7 @@ export function commit(s,i,a,c){
   if(!take&&!discard&&!selfClose)throw error
   const penalty=selfClose?150:50
   p.fine+=penalty
-  s.note=p.name+' salah '+(selfClose?'tutup':take?'makan':'buang')+' · −'+penalty
+  s.note=p.name+' salah '+(selfClose?'tutup':take?'makan':'buang')+' (−'+penalty+')'
  }
 }
 // Bot strategy: keep a pair and a cover after discarding. With fewer
@@ -377,6 +476,7 @@ export function commit(s,i,a,c){
 const botKeep=4
 // Evaluate only the visible pile and this player's own cards.
 export function bot(s,automatic=false){
+ const r=s.rules||DEFAULT_RULES
  const i=s.turn,p=s.players[i]
  if(s.phase==='end')return
  if(s.phase==='draw'&&s.offer){
@@ -389,10 +489,13 @@ export function bot(s,automatic=false){
   for(let k=s.pile.length-1;k>=0;k--){
    const card=s.pile[k]
    if(rank(card)===s.j)break
-   const q=takePlan(p,s.j,s.pile.slice(k))
-   if(!q||q.hand.length<botKeep||wouldBust(q.hand.length))continue
-   const gain=p.hand.length-q.hand.length
-   const score=gain*10
+   const q=takePlan(p,s.j,s.pile.slice(k),null,r)
+   if(!q)continue
+   const after=plan(q,s.j,[],false,false,null,botKeep,r)||q
+   if(after.hand.length<botKeep||wouldBust(after.hand.length,r))continue
+   const laidPts=after.groups.slice(p.groups.length).reduce((n,g)=>n+g.faces.reduce((a,c)=>a+value(c,r),0),0)
+   const handDelta=after.hand.length-p.hand.length
+   const score=laidPts-handDelta*8
    if(score>best){choice=card;best=score}
   }
   return choice==null?step(s,i,'draw'):step(s,i,'take',choice)
@@ -400,20 +503,20 @@ export function bot(s,automatic=false){
  const win=deckClose(s)
  if(win)return step(s,i,'close',win.hand[0])
  const trace={}
- plan(p,s.j,[],false,false,trace,botKeep)
+ plan(p,s.j,[],false,false,trace,botKeep,r)
  if(trace.first)return step(s,i,'manual',trace.first.used)
  const h=p.hand
  let next=(i+1)%s.players.length
  while(next!==i&&s.players[next].bust)next=(next+1)%s.players.length
  const rival=s.players[next]
  const cost=c=>{
-  const r=rank(c)
+  const rk=rank(c)
   const support=h.filter(x=>x!==c&&rank(x)!==s.j&&(
-    rank(x)===r&&suit(x)!==suit(c)||
-    r>1&&rank(x)>1&&suit(x)===suit(c)&&rank(x)!==r&&
-    (r>=11)===(rank(x)>=11)&&Math.abs(rank(x)-r)<=2
+    rank(x)===rk&&suit(x)!==suit(c)||
+    rk>1&&rank(x)>1&&suit(x)===suit(c)&&rank(x)!==rk&&
+    (rk>=11)===(rank(x)>=11)&&Math.abs(rank(x)-rk)<=2
   )).length
-  return value(c)-(r===s.j?40:0)-support*9
+  return value(c,r)-(rk===s.j?40:0)-support*9
  }
  step(s,i,'discard',[...h].sort((a,b)=>cost(b)-cost(a))[0])
 }

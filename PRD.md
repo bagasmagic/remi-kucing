@@ -1,5 +1,7 @@
 ﻿**Arsip perencanaan v0.2. Untuk versi yang bisa dimainkan, lihat [panduan rilis](README.md).**
 
+> Catatan historis. Lihat [panduan versi lokal](README.md) dan [rencana kerja terbaru](HANDOFF.md) untuk status implementasi dan pengujian.
+
 # Remi Kucing Kampung
 
 PRD 0.2 • Draf untuk ditinjau sebelum implementasi • Browser ponsel dan desktop
@@ -76,3 +78,7 @@ Ketuk untuk memilih, ketuk lagi untuk batal. Seret hanya sebagai pintasan. Saat 
 
 Sebelum coding, sepakati prioritas tangkap, dampak busted pada skor dan pengecualian Joker di [spesifikasi](SPESIFIKASI.md). Tahap pertama berupa tes mesin aturan.
 
+
+## Ikon antarmuka
+
+Emoji generik dilarang untuk menu, tombol, status dan minigame. Gunakan ilustrasi stiker atau SVG yang mengikuti bentuk objek dan palet permainan. Lambang jenis kartu tetap boleh berupa teks. Lihat [HANDOFF](HANDOFF.md) untuk pengujian.

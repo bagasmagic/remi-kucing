@@ -2,13 +2,20 @@
 #floor{width:min(100%,calc((100dvh - 151px)*1.4035));aspect-ratio:800/570;position:relative;box-shadow:0 10px 35px #35191799;overflow:hidden;border:4px solid #3c251e;border-radius:12px}
 #floor canvas{display:block;width:100%;height:100%;cursor:pointer}
 #floor:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(transparent 63%,#6c42333b)}
+#tvPlayer.tvScreen{position:fixed;overflow:hidden;background:#111;z-index:4;box-shadow:inset 0 0 0 1.5px #4a302a}
+#tvPlayer.tvScreen.audioOnly{left:-9999px!important;top:-9999px!important;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
+#tvPlayer.tvScreen::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(135deg,#ffffff2e 0%,transparent 38%,transparent 100%)}
+#tvPlayer.tvScreen iframe{position:absolute;left:50%;top:50%;width:320px;height:180px;border:0;display:block;transform-origin:center}
 .roomTop,#roomTools,.profileBar,.merch{display:flex;align-items:center;gap:12px}
 .roomTop{justify-content:space-between;width:min(100%,980px)}
-.roomTop b{font:900 clamp(16px,3vw,26px) Georgia;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.roomTop > b{font:900 clamp(16px,3vw,26px) Georgia;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #roomTools{justify-content:center;flex-wrap:wrap}
 #inside button{color:#472f25;border:2px solid #472f25;box-shadow:0 4px #39241e;font-size:clamp(12px,2vw,16px);white-space:nowrap}
 #inside button:disabled{opacity:.56}
 [data-a=wallet]{color:#57351f!important;background:#ffd171!important}
+.bagBtn{color:#35553a!important;background:linear-gradient(#eef8e2,#d6ecc0)!important;gap:5px!important;padding:4px 10px!important;font-variant-numeric:tabular-nums}
+.bagBtn.full{color:#8f2d27!important;background:linear-gradient(#ffe4dd,#ffc8be)!important}
+.bagBtn b{font:inherit;font-weight:900;font-variant-numeric:tabular-nums}
 .balance{background:#ffe1a4;padding:9px 14px;border-radius:14px}
 .merch{padding:10px 0;border-bottom:1px solid #96582837}
 .merch b{flex:1;font-size:14px}
@@ -24,12 +31,12 @@
 
 .ceki .deck:enabled .artBack{animation:floatCard 2s ease-in-out infinite}
 @keyframes floatCard{50%{filter:brightness(1.16)}}
-#turnClock{font:800 15px system-ui;font-variant-numeric:tabular-nums;background:#432920;color:#ffedbb;padding:4px 8px;border-radius:10px;text-shadow:none;vertical-align:middle}
-#turnClock.urgent{background:#9c252b;color:white}
+#turnClock{font:800 .72em/1 Nunito,system-ui;font-style:normal;font-variant-numeric:tabular-nums;background:none;color:#ffe6aa;padding:0 2px;border-radius:0;text-shadow:1px 2px #5c301e;vertical-align:middle;opacity:.94}
+#turnClock.urgent{background:none;color:#ff8080;text-shadow:0 1px 4px #3b0808}
 .collar{position:absolute;left:17px;bottom:4px;width:28px;height:11px;clip-path:polygon(0 0,50% 22%,100% 0,82% 79%,50% 100%,18% 79%);background:#bf3640;border-bottom:3px solid #ffe490}
 .suit2{background:#345796}.suit3{background:#58deb4}.suit4{background:#ae51df}
 @media(max-width:700px){
- .profileBar{gap:5px}.hud [data-a=wallet]{padding:4px 9px;min-height:40px;font-size:12px}.brand{max-width:39vw}.playerTab span{max-width:13vw}
+ .profileBar{gap:5px}.hud [data-a=wallet],.hud .bagBtn{padding:4px 9px;min-height:40px;font-size:12px}.bagBtn span{display:none}.brand{max-width:39vw}.playerTab span{max-width:13vw}
  .ceki .collar{left:50%;translate:-50%;top:33px;bottom:auto;width:22px}
  .ceki .round{display:flex;flex-direction:column;align-items:center;gap:2px}
  #turnClock{font-size:11px;padding:2px 5px}
@@ -55,7 +62,9 @@
 @media(max-width:390px){#roomTools button{font-size:11px;padding:6px}}
 .mgHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 .mgHearts{color:#d93f4b;font-size:18px;letter-spacing:2px;font-weight:900}
-.mgBadge{background:#ffe1a4;color:#4a302a;border-radius:10px;padding:3px 10px;font-size:13px;font-weight:800}
+.ic{display:inline-block;vertical-align:-.18em;flex-shrink:0}
+.mgPick .ic{color:#4a302a}
+.mgBadge{display:inline-flex;align-items:center;gap:5px;background:#ffe1a4;color:#4a302a;border-radius:10px;padding:3px 10px;font-size:13px;font-weight:800}
 .mgBar{height:10px;border-radius:8px;background:#e6cfa8;overflow:hidden;border:1px solid #4a302a33;margin:8px 0}
 .mgBar>i{display:block;height:100%;background:linear-gradient(90deg,#ffbf4e,#e8803c);transition:width linear}
 .mgTray{display:flex;align-items:center;justify-content:center;gap:8px;min-height:62px;padding:8px;background:#fff4d8;border:2px dashed #b48654;border-radius:14px;margin:8px 0}
@@ -75,8 +84,13 @@
 @keyframes mgShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 #mgCanvas{display:block;width:100%;max-width:360px;height:auto;margin:6px auto 10px;border-radius:14px;border:2.5px solid #4a302a;touch-action:none;cursor:pointer;background:#fff4d8}
 .mgFlipGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
-dialog .mgBackCard{aspect-ratio:5/7;min-height:0;border:2px solid ivory;outline:2px solid #4a302a;border-radius:10px;background-color:#256358;background-size:304% 204% !important;box-shadow:0 4px #1f403a;padding:0}
-.mgFlipGrid .mgCard{aspect-ratio:5/7;min-height:0;font-size:20px;font-weight:900}
+dialog .mgBackCard{width:100%;aspect-ratio:5/7;min-height:0;border:2px solid ivory;outline:2px solid #4a302a;border-radius:8px;background-color:#256358;background-size:304% 204% !important;box-shadow:0 4px #1f403a;padding:0;overflow:hidden}
+dialog .mgFaceCard{position:relative;width:100%;aspect-ratio:5/7;min-height:0;padding:0;border:2px solid #4a302a;border-radius:8px;background:#fffaed;overflow:hidden;box-shadow:0 4px #4a302a33}
+dialog .mgFaceCard.lit{border-color:#d4880b;outline:2px solid #ffb32e;box-shadow:0 0 0 3px #ffb32e55,0 4px #8a5610}
+dialog .mgFaceCard.ok{border-color:#2e7d4f;outline:2px solid #2e7d4f}
+dialog .mgFaceCard.lit:disabled{opacity:1}
+dialog .mgFaceCard.ok:disabled{opacity:.78}
+.mgCardFace{display:block;width:100%;height:100%;background-image:url(faces.svg);background-size:1300% auto;background-repeat:no-repeat}
 .styleTabs{display:grid !important;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 10px}
 .styleTabs button{padding:8px 4px;font-size:13px;min-width:0;white-space:nowrap}
 .mgCupStage{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff4d8;border:2px solid #c99d68;border-radius:14px;padding:8px 10px;margin:8px 0}

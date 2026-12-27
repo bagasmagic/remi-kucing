@@ -1,3 +1,4 @@
+import {homeSticker} from './stickers.js'
 const ink='#4a302a',ivory='#fff4cf',gold='#ffca5f'
 export function brushes(g){
  const draw=(f,s=ink,w=2)=>{if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=w;g.stroke()}}
@@ -33,7 +34,25 @@ export function intersects(k,x,y){
  const b=footprints[k]
  return b&&y>b[2]-10&&y<b[3]+10&&x>project(b[0],y)-14&&x<project(b[1],y)+14
 }
-export function furnish(k,{g,rect,line,poly,oval,ink,ivory,gold}){
+export function stickerDraw(g,key,x,y,w,h,pad,fn){
+ if(typeof document==='undefined')return false
+ if(!stickerCache.has(key)){
+  const rw=Math.ceil((w+pad*2)*2),rh=Math.ceil((h+pad*2)*2)
+  const raw=document.createElement('canvas')
+  raw.width=rw;raw.height=rh
+  const rg=raw.getContext('2d')
+  rg.lineCap=rg.lineJoin='round'
+  rg.setTransform(2,0,0,2,pad*2,pad*2)
+  fn(brushes(rg))
+  stickerCache.set(key,raw)
+ }
+ g.drawImage(stickerCache.get(key),x-pad,y-pad,w+pad*2,h+pad*2)
+ return true
+}
+const stickerCache=new Map()
+export function furnish(k,{g,rect,line,poly,oval,ink,ivory,gold,tv=false,feedUntil=0}){
+ if(k===2&&homeSticker(g,4,99,88,116,164))return
+ if(k===4&&homeSticker(g,3,490,275,218,148))return
  const P=(u,v,z=0)=>[project(u,v),v-z]
  const face=(a,b,c,d,color,stroke=ink,w=1.9)=>poly([...a,...b,...c,...d],color,stroke,w)
  function top(l,r,a,b,z,color,stroke=ink){
@@ -153,45 +172,60 @@ export function furnish(k,{g,rect,line,poly,oval,ink,ivory,gold}){
   for(const j of [39,55,71])line([u-11,b-j,u-6,b-j-5,u,b-j,u+6,b-j-5,u+10,b-j],gold,2)
   return
  }
- // Drawer units stand on the floor. Appliances sit on the top plane.
- solid(l,r,a,b,0,42,'#9d5c3e','#ebb769','#814330')
- for(let j=0;j<2;j++){
-  const u=x+4+j*w/2
-  rect(u,b-37,w/2-8,31,shade(b-37,31,'#f0b96b','#bc6b40'),4)
-  for(let i=0;i<3;i++)line([u+4,b-12-i*4,u+w/4-4,b-15-i*4,u+w/2-12,b-13-i*4],'#91402955',1)
-  oval(u+w/4-4,b-23,5,4,'#75442b')
-  oval(u+w/4-4,b-25,5,4,gold,ink,1)
- }
+ // Drawer units & appliances share the flat brown-outlined  sticker style.
  const mid=project((l+r)/2,b-10),base=b-52
+ const drawStand=(b,key,sw)=>{
+  b.rect(4,12,sw,38,'#c88450',8,ink,2.2)
+  b.rect(4,6,sw,10,'#e8b36d',5,ink,2)
+  b.rect(10,19,sw/2-9,23,'#a9663c',4,ink,1.6)
+  b.rect(sw/2+5,19,sw/2-9,23,'#a9663c',4,ink,1.6)
+  b.oval(sw/2-8,31,3.2,3.2,gold,ink,1.3)
+  b.oval(sw/2+12,31,3.2,3.2,gold,ink,1.3)
+  b.rect(10,50,8,7,'#6e3e29',2,ink,1.5)
+  b.rect(sw-10,50,8,7,'#6e3e29',2,ink,1.5)
+ }
  if(k===1){
-  for(const d of [-39,39])rect(mid+d-4,base-10,8,10,'#653824',1)
-  line([mid-25,base-117,mid,base-93,mid+22,base-119],ink,2.5)
-  rect(mid-54,base-94,108,86,'#b87542',9)
-  rect(mid-49,base-89,98,76,'#603c31',7)
-  rect(mid-44,base-85,71,67,shade(base-85,67,'#235467','#8ed8bf'),12)
-  g.save();g.clip();oval(mid-20,base-60,10,10,'#ffd47a',null)
-  for(const [dx,h,tone] of [[-8,25,'#45877d'],[16,18,'#20545b'],[-35,14,'#25616b']])oval(mid+dx,base-18,38,h,tone,null)
-  for(let i=0;i<14;i++)line([mid-44,base-82+i*5,mid+27,base-82+i*5],'#ffffff24',1)
-  g.restore()
-  line([mid-36,base-66,mid-36,base-74,mid-30,base-78,mid-6,base-78],'#b5cbb0',3)
-  for(const v of [base-73,base-55])oval(mid+37,v,6,6,'#d99a57')
-  for(let j=0;j<4;j++)line([mid+32,base-39+j*4,mid+43,base-39+j*4],gold,1)
- }else aquarium(mid,base,{rect,oval,poly,line,ink,ivory})
-}
-export function aquarium(mid,base,{rect,oval,poly,line,ink,ivory}){
-  rect(mid-46,base-78,92,78,'#58b9bd',2)
-  rect(mid-46,base-78,92,8,'#426458',1)
-  rect(mid-46,base-8,92,8,'#634332',1)
-  for(let i=0;i<10;i++)rect(mid-45,base-69+i*6,90,6,'rgba(9,61,92,'+i*.055+')',0,null)
-  line([mid-43,base-63,mid-24,base-65,mid-2,base-62,mid+17,base-65,mid+43,base-63],'#a6f9ee',2)
-  for(let i=0;i<6;i++)oval(mid+29+Math.sin(i*2)*4,base-17-i*8,2,2,null,'#c9f6f3',1)
-  for(let j=0;j<7;j++)oval(mid-36+j*12,base-12,7,4,j%2?'#d5ac76':'#e7cb87',ink,1)
-  for(let j=0;j<4;j++)oval(mid-34+j*5,base-25,4,11+j*3,'#52945c',ink,1)
-  for(const [dx,z] of [[-10,53],[17,31]]){
-   const u=mid+dx,v=base-z
-   poly([u-7,v,u-17,v-7,u-17,v+7],'#ff943f',ink,1)
-   oval(u,v,11,6,'#ffa441',ink,1.5);line([u-4,v-5,u-3,v,u-4,v+5],ivory,3);oval(u+5,v,1.5,1.5,ink,null)
-   oval(u+13,v-7,2,2,null,ivory,1)
+  const sw=Math.round(w)
+  stickerDraw(g,'tvStand:'+sw,x-4,b-54,sw+8,60,3.5,b2=>drawStand(b2,1,sw))
+  stickerDraw(g,'tvBody',mid-57,base-121,114,130,3.5,b2=>{
+   b2.line([32,4,57,28,79,2],ink,2.8)
+   b2.rect(14,107,8,21,'#653824',2,ink,1.6)
+   b2.rect(92,107,8,21,'#653824',2,ink,1.6)
+   b2.rect(3,27,108,84,'#c9854c',10,ink,2.4)
+   b2.rect(9,33,96,72,'#6b4235',7,ink,1.8)
+   for(const v of [48,66])b2.oval(94,v,6,6,'#e4a85d',ink,1.6)
+   for(let j=0;j<4;j++)b2.line([89,82+j*4,100,82+j*4],gold,1.5)
+  })
+  rect(mid-44,base-85,71,67,tv?'#235467':'#293540',12,ink,1.8)
+  if(tv){
+   g.save();g.clip()
+   oval(mid-10+Math.sin(performance.now()/1700)*22,base-60,10,10,'#ffd47a',null)
+   for(const [dx,h,tone] of [[-8,25,'#45877d'],[16,18,'#20545b'],[-35,14,'#25616b']])oval(mid+dx,base-18,38,h,tone,null)
+   g.restore()
   }
-  line([mid+39,base-62,mid+39,base-16],'#dcffeb',2)
+  line([mid-36,base-66,mid-36,base-74,mid-30,base-78,mid-6,base-78],'#b5cbb0',2.8)
+ }else{
+  const sw=Math.round(w)
+  stickerDraw(g,'aquaStand:'+sw,x-4,b-54,sw+8,60,3.5,b2=>drawStand(b2,5,sw))
+  aquarium(mid,base,{rect,oval,poly,line,ink,ivory,feedUntil})
+ }
+}
+export function aquarium(mid,base,{rect,oval,poly,line,ink,ivory,feedUntil=0}){
+  const remaining=Math.max(0,feedUntil-performance.now()),feeding=Math.sin(Math.PI*remaining/4100)
+  rect(mid-46,base-78,92,78,'#6ec4c7',6,ink,2.8)
+  rect(mid-46,base-78,92,10,'#4f7668',4,ink,2.5)
+  rect(mid-46,base-9,92,9,'#7d503a',4,ink,2.5)
+  line([mid-42,base-62,mid-20,base-64,mid+2,base-61,mid+24,base-64,mid+42,base-62],'#c4fff6',2)
+  for(let i=0;i<5;i++)oval(mid+28+Math.sin(i*2)*4,base-16-(i*9+performance.now()/105)%44,2,2,null,'#d9faf7',1.1)
+  for(let j=0;j<6;j++)oval(mid-35+j*14,base-13,7,4,j%2?'#d9b179':'#edd191',ink,1.2)
+  for(let j=0;j<4;j++)oval(mid-34+j*5,base-25,4,11+j*3,'#5fa368',ink,1.2)
+  if(remaining>1350)for(let j=0;j<4;j++)oval(mid-11+j*7,base-65+(4100-remaining)/120+j,1.6,1.6,gold,ink,.6)
+  for(const [dx,z] of [[-10,53],[17,31]]){
+   const phase=performance.now()/(dx<0?1390:1760)+dx,d=Math.sign(Math.cos(phase))||1
+   const u=mid+26*Math.sin(phase)*(1-feeding)+dx*feeding,v=base-z+3*Math.sin(phase*3)-(52-z)*feeding
+   poly([u-7*d,v,u-17*d,v-7,u-17*d,v+7],'#ff943f',ink,1.2)
+   oval(u,v,11,6,'#ffa441',ink,1.5);line([u-4,v-5,u-3,v,u-4,v+5],ivory,2.6);oval(u+5*d,v,1.5,1.5,ink,null)
+   oval(u+13*d,v-7,2,2,null,ivory,1)
+  }
+  line([mid+38,base-60,mid+38,base-18],'#e8fff2',2)
 }

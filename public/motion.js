@@ -61,7 +61,10 @@ function slide(el,from,to,duration=330,delay=0,flip=false){
 export function capture(){
  const loc=new Map()
  for(const el of document.querySelectorAll('.table [data-card]'))loc.set(+el.dataset.card,box(el))
- return {loc,hand:$('.hand')?.scrollLeft,deck:box($('.deck')),pile:$('.pile')?.scrollLeft,groups:$('.groups')?.scrollTop,myGroups:$('.myGroups')?.scrollLeft}
+ const pileEl=$('.pile'),myGroupsEl=$('.myGroups')
+ const pileAtEnd=!pileEl||pileEl.scrollLeft+pileEl.clientWidth>=pileEl.scrollWidth-12
+ const myGroupsAtEnd=!myGroupsEl||myGroupsEl.scrollLeft+myGroupsEl.clientWidth>=myGroupsEl.scrollWidth-12
+ return {loc,hand:$('.hand')?.scrollLeft,deck:box($('.deck')),pile:pileEl?.scrollLeft,pileAtEnd,groups:$('.groups')?.scrollTop,myGroups:myGroupsEl?.scrollLeft,myGroupsAtEnd}
 }
 function hiddenFlight(from,to,delay=0){
  if(!from||!to||reduced.matches)return
@@ -79,9 +82,9 @@ export function transition(before,prev,s){
  }
  const same=prev===s,deal=!prev||prev.phase==='end'||prev.round!==s.round
  const pile=$('.pile'),groups=$('.groups'),myGroups=$('.myGroups')
- if(pile)pile.scrollLeft=same?before.pile:99999
+ if(pile)pile.scrollLeft=deal||before.pileAtEnd||before.pile==null?99999:before.pile
  if(groups)groups.scrollTop=same?before.groups:99999
- if(myGroups)myGroups.scrollLeft=same?before.myGroups:99999
+ if(myGroups)myGroups.scrollLeft=deal||before.myGroupsAtEnd||before.myGroups==null?99999:before.myGroups
  const hand=$('.hand')
  if(hand){
   fitHand()
@@ -136,7 +139,18 @@ function updateArrows(){
  left.disabled=h.scrollLeft<=1
  right.disabled=h.scrollLeft+h.clientWidth>=h.scrollWidth-1
 }
-window.addEventListener('resize',fitHand)
+window.addEventListener('resize',()=>{
+ fitHand()
+ const pile=$('.pile')
+ if(pile&&!pile.dataset.browsing)pile.scrollLeft=pile.scrollWidth
+ const groups=$('.groups')
+ if(groups&&!groups.dataset.browsing)groups.scrollTop=groups.scrollHeight
+})
+document.addEventListener('scroll',e=>{
+ const pile=e.target
+ if(pile.matches?.('.groups'))pile.dataset.browsing=pile.scrollTop+pile.clientHeight<pile.scrollHeight-6?'1':''
+ if(pile.matches?.('.pile'))pile.dataset.browsing=pile.scrollLeft+pile.clientWidth<pile.scrollWidth-12?'1':''
+},true)
 document.addEventListener('click',e=>{
  const b=e.target.closest('.railArrow')
  if(b){
@@ -241,7 +255,7 @@ window.addEventListener('blur',()=>{if(drag)finishDrag({pointerId:drag.pointer},
 
 
 // Use the visible table as the stage. Only the final state carries the reveal.
-export function animateClose(root,s,front,back,title,proof,scores){
+export function animateClose(root,s,front,back,title,proof,scores,onDone){
  const table=$('.table'),pile=$('.pile'),mine=s.winner===s.me
  const source=mine?$('.hand [data-card="'+s.revealedCover+'"]'):$('.seat[data-seat="'+s.winner+'"] .fan')
  const from=box(source)||box(mine?$('.hand'):$('.rivals'))
@@ -265,7 +279,7 @@ export function animateClose(root,s,front,back,title,proof,scores){
  ],{duration:1650,easing:'linear',fill:'forwards'})
  const later=(ms,fn)=>setTimeout(()=>{if(scene.isConnected)fn()},ms)
  later(590,()=>sound('drop'))
- const done=()=>{if(scene.isConnected)root.innerHTML=scores}
+ const done=()=>{if(scene.isConnected){root.innerHTML=typeof scores==='function'?scores():scores;onDone?.()}}
  later(1750,()=>{scene.onclick=done})
  later(3100,()=>{
   if(!proof)return done()

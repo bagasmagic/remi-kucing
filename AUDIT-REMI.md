@@ -1,5 +1,7 @@
 # Remi Kucing · Catatan audit permainan
 
+> Catatan historis. Lihat [panduan versi lokal](README.md) dan [rencana kerja terbaru](HANDOFF.md) untuk status implementasi dan pengujian.
+
 ## Penilaian Set dan bonus tutup
 
 Set dinilai setelah pemain membuang satu kartu. Pemeriksaan memakai kombinasi yang benar-benar sudah turun dan satu calon kartu masuk. Kartu lama di tangan tidak otomatis disambungkan ke kelompok yang sudah turun untuk membuat tungguan palsu. Setelah ada Seri, AA K 5 belum Set. AAA K dapat dilengkapi As keempat sehingga K menjadi penutup. KKK 5 dapat dilengkapi K keempat sehingga 5 menjadi penutup. Tidak ada syarat Seri tambahan untuk tutup.

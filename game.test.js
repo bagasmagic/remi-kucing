@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {deal,step,bot,rank,view,plan,meld,manualOption,takePlan,waiting,botDelay,expireTurn,value,leftoverValue,closingBonus} from './public/game.js'
+import {deal,step,bot,rank,view,plan,meld,manualOption,takePlan,waiting,winningFaces,botDelay,expireTurn,value,leftoverValue,closingBonus,DEFAULT_RULES,minDecksFor,normalizeRules,wouldBust} from './public/game.js'
 const fresh=(n=2,d=1)=>deal(Array.from({length:n},(_,i)=>({name:'P'+i})),d)
 function check(s){
  const cards=[...s.pile,...s.deck,...s.players.flatMap(p=>[...p.hand,...p.groups.flatMap(g=>g.ids)])]
@@ -30,6 +30,8 @@ test('Rel dan makan tengah',()=>{
 test('Tutup dek dan tangkap prioritas',()=>{
  for(const draw of [true,false]){
  const s=fresh(3);s.j=4
+ // Use a fixed indicator so the random pile cannot already contain the scripted discard (6).
+ s.pile=[3]
  for(const p of s.players.slice(1))Object.assign(p,{set:true,hand:[4,5,25],groups:[meld([14,15,16],9,false)]})
  if(draw){s.turn=1;s.deck.push(6);step(s,1,'draw');step(s,1,'close',25)}
  else{s.phase='discard';s.players[0].hand=[6,9,10];step(s,0,'discard',6);step(s,1,'take',{card:6,picks:[]})}
@@ -142,17 +144,28 @@ test('Keruk dengan bekal wajib pilih kartu dan larang Joker di seri pertama',()=
  assert.deepEqual(s.players[0].groups[0].ids,[30,31,32])
  assert.deepEqual(s.players[0].hand,[1,2,3,21,49])
 })
-test('Setelah seri pertama turun, Joker boleh jadi bekal keruk baru tetapi tidak boleh menyambung seri di meja',()=>{
+test('Setelah seri pertama turun, Joker dilarang jadi bekal keruk secara default (Seri & Tris), boleh bila diaktifkan',()=>{
  const s=fresh(2);s.j=9;s.pile=[12,33] // Joker 9; 8H=33 on pile.
  s.players[0].groups=[meld([1,2,3],9,false)]
  s.players[0].hand=[21,32,14,47,49] // 9D(Joker), 7H, + fillers; target 8H(33) -> 7H-8H-9D(as 9H).
- step(s,0,'take',{card:33,picks:[21,32]})
- assert.equal(s.players[0].groups.length,2)
- assert.deepEqual(s.players[0].groups[1].faces,[32,33,34])
- // Attempting to extend existing 2C-3C-4C with 5C(4) using empty picks [] must fail.
- s.phase='draw';s.pile=[12,4]
- assert.throws(()=>step(s,0,'take',{card:4,picks:[]}),/Kartu sasaran harus langsung turun/)
- assert.deepEqual(s.players[0].groups[0].ids,[1,2,3])
+ assert.throws(()=>step(s,0,'take',{card:33,picks:[21,32]}),/bekal Joker/)
+ assert.equal(takePlan(s.players[0],9,[33]),undefined)
+ // Tris scoop with Joker also blocked by default
+ s.pile=[12,26] // A♥
+ s.players[0].hand=[21,0,14,47,49] // Joker + A♣ + fillers
+ assert.throws(()=>step(s,0,'take',{card:26,picks:[21,0]}),/bekal Joker/)
+ // Allowed when allowJokerScoop is enabled
+ const s2=deal([{name:'A'},{name:'B'}],1,1,{allowJokerScoop:true})
+ s2.j=9;s2.pile=[12,33];s2.turn=0;s2.phase='draw'
+ s2.players[0].groups=[meld([1,2,3],9,false)]
+ s2.players[0].hand=[21,32,14,47,49]
+ step(s2,0,'take',{card:33,picks:[21,32]})
+ assert.equal(s2.players[0].groups.length,2)
+ assert.deepEqual(s2.players[0].groups[1].faces,[32,33,34])
+ // Attempting to extend existing 2C-3C-4C with 5C(4) using empty picks [] must still fail.
+ s2.phase='draw';s2.pile=[12,4]
+ assert.throws(()=>step(s2,0,'take',{card:4,picks:[]}),/Kartu sasaran harus langsung turun/)
+ assert.deepEqual(s2.players[0].groups[0].ids,[1,2,3])
 })
 test('Keruk sisa lebih dari 7 boleh disusun manual sebelum buang agar tidak Ngebom',()=>{
  const s=fresh(3);s.j=13
@@ -417,11 +430,12 @@ test('Hitung kesempatan pemain hingga Ceki lawan, tanpa menghitung langkah turun
  assert.equal(s.players[1].turns,1)
 })
 
-test('Dua dek: empat kartu sama nilai bebas kembang, tiga tetap berbeda dan tiap ID unik',()=>{
+test('Dua dek: tiga atau empat kartu sama nilai bebas kembang, satu dek tetap berbeda dan tiap ID unik',()=>{
  assert.ok(meld([8,60,21,73],4,true,2))
  assert.ok(meld([0,52,13,65],4,true,2))
  assert.equal(meld([8,60,21,73],4,true,1),undefined)
- assert.equal(meld([8,60,21],4,true,2),undefined)
+ assert.ok(meld([8,60,21],4,true,2))
+ assert.equal(meld([8,60,21],4,true,1),undefined)
  assert.equal(meld([8,8,21,73],4,true,2),undefined)
  assert.equal(meld([8,60,9,10],4,true,2),undefined)
  const s=fresh(2,2);s.j=4;s.phase='discard'
@@ -430,6 +444,14 @@ test('Dua dek: empat kartu sama nilai bebas kembang, tiga tetap berbeda dan tiap
  assert.ok(takePlan({...p,hand:p.hand.filter(c=>c!==73)},4,[73],[8,60,21]))
  step(s,0,'manual',[8,60,21,73])
  assert.deepEqual(s.players[0].groups[1].ids,[8,60,21,73])
+ // Scooping 4♣ (3) using 4♣ (55) and 4♥ (29) in a 2-deck game
+ const s2=fresh(2,2);s2.j=10;s2.pile=[22,3];s2.phase='draw'
+ const p2=s2.players[0];p2.groups=[meld([17,18,19],10,false)]
+ p2.hand=[55,29,11,12,40,41,42]
+ assert.ok(takePlan(p2,10,[3],[55,29]))
+ step(s2,0,'take',{card:3,picks:[55,29]})
+ assert.equal(s2.players[0].groups.length,2)
+ assert.deepEqual(s2.players[0].groups[1].ids,[55,29,3])
 })
 test('K dan Q sekembang memakai Joker pilihan di tangan panjang sebagai J',()=>{
  const s=fresh(2,2);s.phase='discard';s.j=4
@@ -718,4 +740,234 @@ test('Ceki dengan Joker pada As: J♣(Joker) A♠ A♦ A♥ 3♦ 4♦ 3♥ menun
  assert.equal(s.players[0].groups[0].run,true)
  assert.equal(s.players[0].groups[1].run,false)
  assert.equal(s.players[0].groups[1].ids.length,4)
+})
+
+test('Kapasitas diperluas: 6-8 pemain, 3-4 dek, konservasi kartu, dan winningFaces tanpa bentrok ID',()=>{
+ assert.equal(minDecksFor(6),1)
+ assert.equal(minDecksFor(7),2)
+ assert.equal(minDecksFor(8),2)
+ assert.throws(()=>deal(Array.from({length:8},(_,i)=>({name:'P'+i})),1),/Meja tidak valid/)
+ for(const [n,d] of [[6,2],[6,3],[7,3],[8,4]]){
+  const s=deal(Array.from({length:n},(_,i)=>({name:'P'+i})),d)
+  check(s)
+  assert.equal(s.players.length,n)
+  assert.equal(s.decks,d)
+  assert.equal(s.deck.length,52*d-7*n-1)
+ }
+ // 4 decks: 4-of-a-kind with repeated physical copies allowed
+ assert.ok(meld([0,52,104,156],4,false,4))
+ // winningFaces with 3 decks (physical IDs up to 155) must not collide with synthetic wait IDs
+ const s3=deal(Array.from({length:3},(_,i)=>({name:'P'+i})),3)
+ s3.j=10;s3.pile=[22]
+ s3.players[0].groups=[meld([31,32,33],10,false,3)]
+ s3.players[0].hand=[105,106,51] // 2♣, 3♣ (3rd deck), K♠ -> wait 4♣ (rank 3)
+ const faces3=[...winningFaces(s3.players[0],s3)]
+ assert.ok(faces3.includes(3))
+ assert.ok(faces3.includes(0)===false)
+ // 4 decks: physical IDs up to 207
+ const s4=deal(Array.from({length:4},(_,i)=>({name:'P'+i})),4)
+ s4.j=10;s4.pile=[22]
+ s4.players[0].groups=[meld([31,32,33],10,false,4)]
+ s4.players[0].hand=[157,158,51] // 2♣, 3♣ (4th deck), K♠ -> wait 4♣ (3)
+ const faces4=[...winningFaces(s4.players[0],s4)]
+ assert.ok(faces4.includes(3))
+})
+
+test('Aturan custom: keruk sebelum Seri, buka Tris dulu, Joker seri awal, dan matikan Ngebom',()=>{
+ // allowScoopBeforeRun: 'none' blocks scooping until player has opened
+ const strictRules=normalizeRules({allowScoopBeforeRun:'none'})
+ const s1=deal([{name:'A'},{name:'B'}],1,1,strictRules)
+ s1.j=4;s1.pile=[3,6,14]
+ s1.players[0].hand=[4,5,12,21,24,39,0]
+ assert.equal(takePlan(s1.players[0],4,[6,14],[4,5],strictRules),undefined)
+ assert.throws(()=>step(s1,0,'take',{card:6,picks:[4,5]}),/Seri turun dulu/)
+ // Once player has a Seri down, scooping works again
+ s1.players[0].groups=[meld([31,32,33],4,false)]
+ assert.ok(takePlan(s1.players[0],4,[6,14],[4,5],strictRules))
+
+ // allowScoopBeforeRun: 'any' + allowTrisFirst: true allows scooping Tris & middle-eat before Seri
+ const freeRules=normalizeRules({allowScoopBeforeRun:'any',allowTrisFirst:true,noRunForfeit:false})
+ const s2=deal([{name:'A'},{name:'B'}],1,1,freeRules)
+ s2.j=4;s2.pile=[3,7]
+ s2.players[0].hand=[20,33,12,21,24,39,0] // 8♦ 8♥ + discard 8♣
+ assert.ok(takePlan(s2.players[0],4,[7],[20,33],freeRules))
+ step(s2,0,'take',{card:7,picks:[20,33]})
+ assert.equal(s2.players[0].groups.length,1)
+ assert.equal(s2.players[0].groups[0].run,false)
+ // Middle-eat opening allowed under 'any'
+ assert.ok(takePlan({hand:[6,8,12,25],groups:[],decks:1},4,[7],[6,8],freeRules))
+
+ // allowJokerFirstRun: true allows Joker in first opening meld
+ const jokerRules=normalizeRules({allowJokerFirstRun:true})
+ const s3=deal([{name:'A'},{name:'B'}],1,1,jokerRules)
+ s3.j=4;s3.phase='discard';s3.pile=[3]
+ s3.players[0].hand=[4,3,6,12,21,24,39,0] // 5♣ + Joker(4♣) + 7♣
+ assert.ok(manualOption(s3.players[0],4,[4,3,6],jokerRules))
+ step(s3,0,'manual',[4,3,6])
+ assert.equal(s3.players[0].groups.length,1)
+
+ // allowBust: false disables Ngebom even when holding >7 cards after scoop+discard
+ const noBustRules=normalizeRules({allowBust:false})
+ assert.equal(wouldBust(10,noBustRules),false)
+ assert.equal(wouldBust(10,DEFAULT_RULES),true)
+ const s4=deal([{name:'A'},{name:'B'}],1,1,noBustRules)
+ s4.j=4;s4.pile=[3,6,14,30,49,25]
+ s4.players[0].hand=[4,5,8,12,21,24,39]
+ step(s4,0,'take',{card:6,picks:[4,5]})
+ assert.equal(s4.players[0].hand.length,9)
+ step(s4,0,'discard',39)
+ assert.notEqual(s4.phase,'end')
+ assert.equal(!!s4.players[0].bust,false)
+})
+
+test('Skoring custom: nilai kartu, penalti Joker, bonus tutup, tanpa forfeit Tris, skor minus, target poin',()=>{
+ const r=normalizeRules({
+  valNumber:10,valCourt:20,valAce:30,jokerPenalty:50,
+  bonusNumber:100,bonusCourt:200,bonusAce:300,bonusJoker:500,
+  noRunForfeit:false,allowNegativeScore:true,targetScore:250
+ })
+ assert.equal(value(2,r),10)
+ assert.equal(value(10,r),20)
+ assert.equal(value(0,r),30)
+ assert.equal(leftoverValue(3,4,r),50)
+ assert.equal(closingBonus(2,4,r),100)
+ assert.equal(closingBonus(10,4,r),200)
+ assert.equal(closingBonus(0,4,r),300)
+ assert.equal(closingBonus(3,4,r),500)
+
+ // Close round with custom rules & check scoring (P0 wins, P1 has only Tris + leftover Joker -> positive Tris + negative score allowed)
+ const s=deal([{name:'A'},{name:'B'}],1,1,r)
+ s.j=4;s.pile=[3];s.deck=[1,6];s.turn=0;s.phase='draw'
+ s.players[0].set=true;s.players[0].hand=[4,5,2];s.players[0].groups=[meld([17,18,19],4,false)]
+ s.players[1].hand=[3,12];s.players[1].groups=[meld([7,20,33],4,false)] // Tris 8 = 3*10 = 30+, leftover Joker(50) + K(20) = 70-
+ step(s,0,'draw')
+ step(s,0,'close',2)
+ assert.equal(s.phase,'end')
+ assert.equal(s.players[0].plus,60)
+ assert.equal(s.players[0].bonus,100)
+ assert.equal(s.players[0].score,160)
+ // P1 keeps Tris as plus (30) minus leftover (70) = -40 (negative allowed)
+ assert.equal(s.players[1].plus,30)
+ assert.equal(s.players[1].minus,70)
+ assert.equal(s.players[1].delta,-40)
+ assert.equal(s.players[1].score,-40)
+ // Winner reaches 250 target check if score starts at 150
+ const s2=deal([{name:'A',score:150},{name:'B',score:0}],1,1,r)
+ s2.j=4;s2.pile=[3];s2.deck=[1,6];s2.turn=0;s2.phase='draw'
+ s2.players[0].set=true;s2.players[0].hand=[4,5,2];s2.players[0].groups=[meld([17,18,19],4,false)]
+ step(s2,0,'draw');step(s2,0,'close',2)
+ assert.equal(s2.champ,0)
+})
+
+test('Bot mensimulasikan turunan lanjutan setelah keruk dalam agar aman dari Ngebom',()=>{
+ const s=deal([{name:'Bot',bot:true},{name:'P1'}],1,1)
+ s.j=4;s.pile=[3,4,15,28,41,0] // target 4(5♣) -> scoops 5 cards total
+ s.players[0].hand=[5,6,2,19,25,39,12] // 6♣ 7♣ 3♣ 7♦ K♦ A♠ K♣
+ // First bot step: deep scoop 4(5♣), temporarily holding 9 cards (would bust without follow-up meld)
+ bot(s)
+ assert.equal(s.phase,'discard')
+ assert.equal(s.took,true)
+ assert.equal(s.players[0].hand.length,9)
+ assert.equal(s.players[0].groups.length,1)
+ assert.equal(s.players[0].groups[0].run,true)
+ // Second bot step: lays follow-up 4-of-a-kind 3♣ 3♦ 3♥ 3♠, dropping hand to 5 cards
+ bot(s)
+ assert.equal(s.phase,'discard')
+ assert.equal(s.players[0].groups.length,2)
+ assert.equal(s.players[0].hand.length,5)
+ // Third bot step: discards safely without Ngebom
+ bot(s)
+ assert.notEqual(s.phase,'end')
+ assert.equal(!!s.players[0].bust,false)
+ assert.equal(s.players[0].hand.length,4)
+})
+
+test('Ceki dua dek: 9♣ 9♣ 9♠ + 3♠ 5♠ 6♠ + 3♥ menunggu 4♠ dan tutup dengan 3♥',()=>{
+ // clubs: 9=8 (copy2=60); hearts: 3=28; spades: 3=41, 4=42, 5=43, 6=44, 9=47; Joker j=10 (T)
+ const s=deal([{name:'A'},{name:'B'}],2,1)
+ s.j=10;s.pile=[22];s.deck=[1,42]
+ s.players[0].hand=[8,60,47,28,41,43,44]
+ s.players[0].groups=[]
+ assert.equal(waiting(s.players[0],s),true)
+ const faces=[...winningFaces(s.players[0],s)]
+ assert.ok(faces.includes(42))
+ // Mark Ceki, draw 4♠ (42), close with 3♥ (28)
+ s.players[0].set=true;s.phase='draw';s.turn=0
+ step(s,0,'draw')
+ assert.equal(view(s,0).closeCard,28)
+ step(s,0,'close',28)
+ assert.equal(s.phase,'end')
+ assert.equal(s.winner,0)
+})
+
+test('Aturan custom 4 As pembuka dan limit skor panjang (1500/3000)',()=>{
+ assert.equal(normalizeRules({targetScore:1500}).targetScore,1500)
+ assert.equal(normalizeRules({targetScore:3000}).targetScore,3000)
+ const r4=normalizeRules({allowFourAcesOpen:true,noRunForfeit:true})
+ // 4 Aces valid to open manually
+ const s1=deal([{name:'A'},{name:'B'}],1,1,r4)
+ s1.j=4;s1.phase='discard';s1.pile=[3]
+ s1.players[0].hand=[0,13,26,39,7,20,33,12]
+ assert.ok(manualOption(s1.players[0],4,[0,13,26,39],r4))
+ assert.equal(manualOption(s1.players[0],4,[0,13,26],r4),undefined)
+ step(s1,0,'manual',[0,13,26,39])
+ assert.equal(s1.players[0].groups.length,1)
+ // 3 Aces still rejected even before opening
+ assert.throws(()=>step(deal([{name:'A'},{name:'B'}],1,1,r4),0,'manual',[0,13,26]))
+ // 4 Aces via scooping works when allowFourAcesOpen is true
+ const s2=deal([{name:'A'},{name:'B'}],1,1,r4)
+ s2.j=4;s2.pile=[3,39]
+ s2.players[0].hand=[0,13,26,12,21,24,19]
+ assert.ok(takePlan(s2.players[0],4,[39],[0,13,26],r4))
+ step(s2,0,'take',{card:39,picks:[0,13,26]})
+ assert.equal(s2.players[0].groups.length,1)
+ // Under default rules (allowFourAcesOpen: false), 4 Aces still cannot open
+ const s3=deal([{name:'A'},{name:'B'}],1,1)
+ s3.j=4;s3.phase='discard';s3.pile=[3]
+ s3.players[0].hand=[0,13,26,39,7,20,33,12]
+ assert.equal(manualOption(s3.players[0],4,[0,13,26,39]),undefined)
+ assert.throws(()=>step(s3,0,'manual',[0,13,26,39]),/Seri/)
+ // Under allowFourAcesOpen, 4 Aces preserves Tris points under noRunForfeit at end of round
+ const s4=deal([{name:'A'},{name:'B'}],1,1,r4)
+ s4.j=4;s4.pile=[3];s4.deck=[];s4.turn=0;s4.phase='discard'
+ s4.players[0].groups=[meld([0,13,26,39],4,false),meld([7,20,33],4,false)]
+ s4.players[0].hand=[12,25]
+ step(s4,0,'discard',25)
+ assert.equal(s4.phase,'end')
+ assert.equal(s4.players[0].plus,4*15+3*5)
+})
+
+test('Skor minus default terbawa ke ronde berikutnya',()=>{
+ assert.equal(DEFAULT_RULES.allowNegativeScore,true)
+ const s=deal([{name:'A'},{name:'B'}],1,1)
+ s.j=4;s.pile=[3];s.deck=[];s.turn=0;s.phase='discard'
+ s.players[0].hand=[12,25] // K♣ (10), K♦ (10) -> discard K♦, leftover K♣ = -10
+ s.players[1].hand=[3,0]   // Joker (25), A♠ (15) -> -40
+ step(s,0,'discard',25)
+ assert.equal(s.phase,'end')
+ assert.equal(s.players[0].score,-10)
+ assert.equal(s.players[1].score,-40)
+ // Carry negative score into round 2
+ const s2=deal(s.players,1,2)
+ s2.j=4;s2.pile=[3];s2.deck=[1,6];s2.turn=0;s2.phase='draw'
+ s2.players[0].set=true;s2.players[0].hand=[4,5,2];s2.players[0].groups=[meld([17,18,19],4,false)]
+ step(s2,0,'draw');step(s2,0,'close',2)
+ assert.equal(s2.players[0].plus,30)
+ assert.equal(s2.players[0].bonus,50)
+ assert.equal(s2.players[0].score,-10+80)
+})
+
+test('Proyeksi poin Kartumu mengenali Tris siap dengan Joker di tangan (7 7 Joker + 8 -> sisa -5)',()=>{
+ // spades: 7=45, 8=46, 9=47, 10=48(Joker j=10); diamonds: 7=19, 8=20; clubs: 7=6
+ const p={groups:[meld([45,46,47],10,false)],hand:[48,19,6,20],decks:2}
+ const proj=plan(p,10,[],false,false,null,1,DEFAULT_RULES)
+ assert.ok(proj)
+ assert.equal(proj.groups.length,2)
+ assert.equal(proj.hand.length,1)
+ assert.equal(leftoverValue(proj.hand[0],10,DEFAULT_RULES),5) // only 1 number card left -> -5
+ // Also confirm pure Tris projection without Seri alternative (replace 8♦ with 3♦=15)
+ const projTris=plan({...p,hand:[48,19,6,15]},10,[],false,false,null,1,DEFAULT_RULES)
+ assert.equal(projTris.groups.length,2)
+ assert.deepEqual(projTris.hand,[15])
+ assert.equal(leftoverValue(projTris.hand[0],10,DEFAULT_RULES),5)
 })
