@@ -1,8 +1,14 @@
 # Rencana kerja dan serah terima Remi Kucing
 
+## Produksi 27 Desember 2026
+
+- [Game live](https://remi.bagasdharma.my.id/) memakai [commit 5b01113](https://github.com/bagasmagic/remi-kucing/commit/5b01113) dari main. Worker remi-kucing, Version ID c7721d13-e83f-45f5-9888-ca7f8c39b92e, cache remi-kucing-80.
+- 101 tes Node dan dry run lulus sebelum deploy. Wrangler 4.177.0 mengunggah 28 aset dan memakai kembali 14. Binding LOBBY, DB dan ASSETS tetap aktif.
+- Chrome baru 390 × 844 menampilkan formulir masuk, HTTP 200, service worker aktif. Seluruh 42 file publik identik byte demi byte dengan rilis lokal. POST /api operasi online memberi HTTP 200 dengan online dan serverTime numerik.
+- Pengecekan produksi tanpa login atau pertandingan. Ponsel fisik, video YouTube nyata dan uji tulis D1 staging masih terpisah. Commit setelah rilis hanya memperbarui handoff.
+
 ## Penyelarasan visual 27 Desember 2026
 
-Status lokal selesai, menunggu tinjauan pengguna sebelum deploy. Tidak ada perubahan produksi.
 
 - Referensi gambar adalah meja kopi Kafe dan mesin jahit depan Butik. Sumber aktif art-source/fixtures.png (3 × 2) dan wardrobe.png (4 × 2) menggantikan sumber lama shop-walls.png dan outfits.png yang tetap diarsipkan. Jalankan `node build-atlas.cjs shop-walls.png outfits.png residents.png` dengan Sharp untuk membangun ulang tiga WebP. Jangan hapus kontur cokelat dari gambar baru. residents.png berisi properti kamar sehingga tepi putih dihapus saat build.
 - Butik, Minimarket, Griya Kayu dan kamar Oyen memakai gambar latar baru. Warung menggunakan stoples yang sama di kedua rak. Akuarium memakai kontur gelap. Poster dan rak tidak bertumpuk pada render ruang teman. Akses normal Rumah Teman tetap melalui kode undangan.
@@ -17,12 +23,11 @@ Status lokal selesai, menunggu tinjauan pengguna sebelum deploy. Tidak ada perub
 - Toko tutup menawarkan tunggu hingga buka. Pindah jadwal memperingatkan misi yang akan kedaluwarsa. Jam pribadi tetap bawaan agar progres lama terjaga. Jam bersama bersifat opsional dari jurnal, memakai waktu server dari operasi online pada Node dan Worker. Menunggu kembali ke jam pribadi. Pergantian jam tidak menyinkronkan inventaris atau progres misi antarperangkat.
 - Cache lokal remi-kucing-80. Folder public turun dari 25,03 MB menjadi sekitar 12,62 MB. WebP dan font diambil dari cache, sedangkan JS, CSS, SVG dan halaman utama memeriksa jaringan terlebih dahulu. API tidak masuk cache. PNG asli disimpan di art-source, termasuk backs.png lama yang tidak lagi dipakai. Jalankan node build-atlas.cjs dengan sharp tersedia jika sumber berubah. Build memeriksa setiap piksel tampak setelah penghapusan tepi dan konversi lossless. WebP hasil build harus ikut Git. Runtime tidak perlu sharp.
 - Jadwal operasional **aktif**. open-shops.js hanya memodifikasi respons modul untuk halaman Chrome tes. Setelah konteks ditutup tidak ada perubahan pada game. schedule-check.js menjalankan Chrome baru tanpa intersepsi dan menguji jam 08.00, menunggu Butik buka 09.00, masuk katalog dan cache aset.
-- Perubahan ini lokal. Informasi deployment di bawah adalah riwayat sesi sebelumnya.
 
 ## Mulai di sini
 
-- Cabang main, basis lokal 29b95ae. Perubahan Antigravity, perbaikan berikutnya dan aset baru bercampur di working tree. Periksa git status -sb dan git diff sebelum mengedit. Jangan menimpa perubahan pengguna. Gambar sumber yang dipakai game ada di public, termasuk file baru yang belum dilacak Git.
-- Pengguna menyebut versi terdahulu sudah di GitHub dan Cloudflare Workers. Konfigurasi domain ada di wrangler.jsonc. Versi terdahulu pernah di-deploy ke Cloudflare Workers (`remi.bagasdharma.my.id`, Version ID `079b6b02-7e07-4d51-a5e6-198e7aea7e0b`, cache `remi-kucing-67`). Belum ada git commit atau push dari sesi ini.
+- Cabang main di GitHub sudah memuat aset dan kode rilis. Periksa git status sebelum mengedit.
+- Konfigurasi domain ada di wrangler.jsonc. Versi cache 67 di tabel adalah riwayat lama.
 - Tujuan visual pengguna ialah stiker sederhana yang serasi dengan kucing. Pakai garis cokelat, warna rata, satu lapis bayangan, tepi putih hanya pada karakter. Hindari tekstur mewah dan detail kecil. Buat aset terpisah bila objek bisa disentuh. Kursi kafe harus tampak samping dan menghadap meja.
 - Setelah mengerjakan satu bagian, ubah status dan tulis hasil uji di dokumen ini. Perbarui README untuk perubahan yang terlihat pemain. PRD, SPESIFIKASI dan AUDIT-REMI adalah catatan rancangan sebelumnya.
 
@@ -48,7 +53,7 @@ Status lokal selesai, menunggu tinjauan pengguna sebelum deploy. Tidak ada perub
 
 1. Uji satu pertandingan penuh di **ponsel fisik** (sentuhan, orientasi, performa, koneksi terputus nyata, dan pemutaran video YouTube yang mengizinkan penyematan). Sisi simulasi lokal (penonton tengah ronde, reload pemulihan sesi, giliran habis, bot saat idle, ronde berikutnya) sudah lulus lewat `match-check.js` dan `multiplayer.test.js`.
 2. Uji penyimpanan dan pemulihan sesi di **lingkungan staging/pengujian Cloudflare Worker + D1 tersendiri**. Hindari menulis ke data pemain produksi saat pengujian.
-3. Sebelum merilis, sertakan art-source dan build-atlas.cjs di repositori, periksa `git status -sb` dan pastikan seluruh aset `public` baru, `public/_headers`, `public/sw.js`, skrip uji (`sticker-check.js`, `house-check.js`, `match-check.js`, `table-check.js`, `catalog-check.js`, `schedule-check.js`, `open-shops.js`, `multiplayer.test.js`, `polish.test.js`), dan dokumentasi ikut dalam perubahan. Publikasi/push/deploy belum diminta pada tahap ini.
+3. Untuk rilis selanjutnya, pastikan aset sumber, WebP, skrip build, tes, dokumentasi dan versi cache sesuai sebelum deploy.
 
 ## Peta kode
 
