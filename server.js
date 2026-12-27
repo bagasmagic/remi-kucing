@@ -368,10 +368,10 @@ export const server=http.createServer(async(req,res)=>{
    res.end(JSON.stringify(result));return
   }
   const path=req.url.split('?')[0],file=path==='/'?'index.html':path.slice(1)
-  if(!/^[\w-]+\.(html|css|js|svg|png|webp|woff2)$/.test(file)){res.writeHead(404).end();return}
+  if(!/^[\w-]+\.(html|css|js|svg|png|webp|webmanifest|woff2|mp3)$/.test(file)){res.writeHead(404).end();return}
   const data=await readFile(new URL('./public/'+file,import.meta.url))
   const ext=file.split('.')[1]
-  res.setHeader('Content-Type',({html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',png:'image/png',webp:'image/webp',woff2:'font/woff2'})[ext]+'; charset=utf-8')
+  res.setHeader('Content-Type',({html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml',webmanifest:'application/manifest+json',png:'image/png',webp:'image/webp',mp3:'audio/mpeg',woff2:'font/woff2'})[ext]+'; charset=utf-8')
   if(['html','css','js'].includes(ext))res.setHeader('Cache-Control','no-cache')
   res.end(data)
  }catch(e){res.writeHead(400).end(JSON.stringify({error:e.message}))}

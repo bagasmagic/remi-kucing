@@ -65,9 +65,7 @@ export function minDecksFor(players){
 
 export function rulesSummary(rules){
  const r=normalizeRules(rules)
- const scoop={seri:'Keruk: Seri',any:'Keruk: Bebas',none:'Keruk: Setelah Seri'}[r.allowScoopBeforeRun]
- const bust=r.allowBust?'Ngebom >'+r.maxHand:'Tanpa Ngebom'
- return 'Target '+r.targetScore+', '+scoop+', '+bust+(r.allowTrisFirst?', Boleh Tris Dulu':'')+(r.allowFourAcesOpen?', 4 As Pembuka':'')+(r.allowJokerFirstRun?', Boleh Joker Awal':'')+(r.allowJokerScoop?', Keruk Joker':'')+(!r.allowNegativeScore?', Skor Min 0':'')
+ return 'Target '+r.targetScore+(r.allowTrisFirst?', Boleh Tris Dulu':'')+(r.allowFourAcesOpen?', 4 As Pembuka':'')+(r.allowJokerFirstRun?', Boleh Joker Awal':'')+(r.allowJokerScoop?', Keruk Joker':'')+(!r.allowNegativeScore?', Skor Min 0':'')
 }
 
 export const rank=c=>c%13+1, suit=c=>Math.floor(c%52/13)
@@ -297,7 +295,7 @@ function deckClose(s){
 export function view(s,i){
  const p=s.players[i]
  const waits=s.phase!=='end'&&(p.set||s.phase==='ceki'&&s.turn===i)?privateWaits(p,s):[]
- return {...s,revealedCover:s.phase==='end'?s.closed:undefined,closeCard:i===s.turn?deckClose(s)?.hand[0]:undefined,offer:s.phase==='draw'&&s.offer?.to===i?s.offer:undefined,me:i,waits,myCover:s.winner===i?s.closed:undefined,deck:s.deck.length,drawn:i===s.turn?s.drawn:undefined,closed:undefined,players:s.players.map((p,k)=>({...p,hand:k===i||s.phase==='end'?p.hand:p.hand.length}))}
+ return {...s,pile:[...s.pile],revealedCover:s.phase==='end'?s.closed:undefined,closeCard:i===s.turn?deckClose(s)?.hand[0]:undefined,offer:s.phase==='draw'&&s.offer?.to===i?s.offer:undefined,me:i,waits,myCover:s.winner===i?s.closed:undefined,deck:s.deck.length,drawn:i===s.turn?s.drawn:undefined,closed:undefined,players:s.players.map((p,k)=>({...p,hand:k===i||s.phase==='end'?p.hand:p.hand.length}))}
 }
 export function spectatorView(s){
  return {...s,revealedCover:s.phase==='end'?s.closed:undefined,me:-1,waits:[],deck:s.deck.length,closed:undefined,drawn:undefined,offer:undefined,players:s.players.map(p=>({...p,hand:s.phase==='end'?p.hand:p.hand.length}))}

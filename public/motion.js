@@ -4,31 +4,8 @@ const cards=()=>Array.from(document.querySelectorAll('.hand [data-card]'))
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const box=el=>el?.getBoundingClientRect()
 const middle=r=>r.left+r.width/2
-let drag,order=[],key,sortMode=0,mute=localStorage.getItem('mute')==='yes',audio
-export const silent=()=>mute
-export function toggleSound(){
- mute=!mute;localStorage.setItem('mute',mute?'yes':'no')
- sound('tap')
-}
-export function sound(type){
- if(mute||!window.AudioContext)return
- try{
-  if(!audio&&!navigator.userActivation.hasBeenActive)return
-  audio??=new AudioContext()
-  if(audio.state==='suspended')audio.resume()
-  const t=audio.currentTime
-  const notes={tap:[420],deal:[540,650],take:[360,498],drop:[250],win:[392,494,587,784],step:[300]}
-  ;(notes[type]||notes.tap).forEach((hz,i)=>{
-   const o=audio.createOscillator(),g=audio.createGain(),start=t+i*.078
-   o.type='sine';o.frequency.setValueAtTime(hz,start)
-   const d=type==='win'?.45:.095
-   o.frequency.exponentialRampToValueAtTime(hz*(type==='drop'?.45:1.04),start+d)
-   g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(.06,start+.008)
-   g.gain.exponentialRampToValueAtTime(.0001,start+d)
-   o.connect(g);g.connect(audio.destination);o.start(start);o.stop(start+d)
-  })
- }catch{}
-}
+let drag,order=[],key,sortMode=0
+import {sound} from './audio.js'
 export function ordered(hand,s,session,sort=false){
  const nextKey='order-'+session
  if(key!==nextKey||sort){
@@ -100,7 +77,16 @@ export function transition(before,prev,s){
   if(prev.turn!==s.me&&s.deck<prev.deck)hiddenFlight(deck,seat(prev.turn))
   if(s.pile.length<prev.pile.length&&prev.turn!==s.me)
    for(const c of prev.pile.slice(s.pile.length))if(!$('[data-card="'+c+'"]'))hiddenFlight(before.loc.get(c),seat(prev.turn))
-  sound(s.pile.length>prev.pile.length?'drop':'take')
+  const pan=prev.turn===s.me?0:prev.turn%2 ? .32 : -.32
+  const removed=prev.pile.length-s.pile.length
+  if(removed<0)sound('drop',pan)
+  else if(removed>0)sound(removed===1?'scoop1':removed<=4?'scoop2':'scoop3',pan)
+  else if(s.deck<prev.deck)sound('take',pan)
+  // Re-discarding the drawn card preserves an existing set without a new call.
+  const announced=s.players.some((q,i)=>q.set&&!prev.players[i]?.set&&
+   (prev.phase==='ceki'||s.note===q.name+' bilang Ceki!'))
+  if(announced)sound('ceki')
+  else if(s.turn===s.me&&prev.turn!==s.me)sound('turn')
  }
  let k=0
  for(const el of document.querySelectorAll('.table [data-card]')){
@@ -230,7 +216,7 @@ function finishDrag(e,cancel=false){
  }else if(d.el.isConnected){
   order=cards().map(el=>+el.dataset.card)
   sessionStorage.setItem(key,JSON.stringify(order))
-  sound('drop')
+  if(!discardZone(d,e))sound('move')
  }
  if(!cancel&&discardZone(d,e)){
   document.dispatchEvent(new CustomEvent('carddrop',{detail:d.id}))

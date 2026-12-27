@@ -55,7 +55,7 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
   if(keyUp){window.removeEventListener('keyup',keyUp);keyUp=null}
   cur=null
  }
- if(dlg?.addEventListener)dlg.addEventListener('close',clear)
+ if(dlg?.addEventListener)dlg.addEventListener('close',()=>{if(!dlg.open)clear()})
  function finish(i,bonus,note){
   const pay=tasks[i][2]+bonus
   clear();dlg.close();user.cool[i]=Date.now()+90000

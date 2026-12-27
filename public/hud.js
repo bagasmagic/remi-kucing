@@ -26,5 +26,5 @@
 }
 export const coin='<svg aria-hidden="true" class="coinIc" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-3px;margin-right:3px;flex-shrink:0"><circle cx="12" cy="12" r="10.5" fill="#f7b731" stroke="#4a302a" stroke-width="2.2"/><circle cx="12" cy="12" r="7.2" fill="#ffe066" stroke="#b87719" stroke-width="1.4"/><path d="M12 7.2l1.4 3.1 3.4.3-2.6 2.2.8 3.3-3-1.8-3 1.8.8-3.3-2.6-2.2 3.4-.3z" fill="#c97b12"/><path d="M7.5 6.8a6 6 0 0 1 6-1.9" stroke="#fff8d6" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>'
 export const icon=(k,s=23)=>'<svg aria-hidden="true" class="ic" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
-export const logo='<img src="logo.webp" alt="Remi Kucing" decoding="async">'
+export const logo='<img src="remi-kucing.png" alt="Remi Kucing" decoding="async">'
 

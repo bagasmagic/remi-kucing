@@ -227,7 +227,7 @@ export function roundTable(s,esc){
  const rows=s.players.map((q,i)=>{
   const current=s.winner===i
   const note=q.caught?'Tertangkap':q.bust?'Ngebom':current?'Menang':''
-  return '<tr><td><button class="inspectSeat" data-a="inspect'+i+'" aria-controls="roundCards" aria-expanded="'+current+'"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>'+esc(q.name)+(note?'<small>'+note+'</small>':'')+'</span></button></td><td>'+q.plus+'</td><td>'+(q.bonus||0)+'</td><td>'+(q.minus?'−'+q.minus:'0')+'</td><td>'+(q.fine?'−'+q.fine:'0')+'</td><td>'+q.delta+'</td><th>'+q.score+'</th></tr>'
+  return '<tr><td><button class="inspectSeat" data-a="inspect'+i+'" aria-controls="roundCards" aria-expanded="'+current+'"><span>'+esc(q.name)+(note?'<small>'+note+'</small>':'')+'</span><svg width="10" height="10" viewBox="0 0 10 10"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></td><td>'+q.plus+'</td><td>'+(q.bonus||0)+'</td><td>'+(q.minus?'−'+q.minus:'0')+'</td><td>'+(q.fine?'−'+q.fine:'0')+'</td><td>'+q.delta+'</td><th>'+q.score+'</th></tr>'
  }).join('')
  return '<table class="roundTable"><thead><tr><th>Pemain</th><th>Turun</th><th>Bonus</th><th>Sisa</th><th>Denda</th><th>Δ</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table><div id="roundCards" aria-live="polite">'+roundCards(s,s.winner,esc)+'</div>'
 }

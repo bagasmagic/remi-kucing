@@ -1,4 +1,5 @@
-﻿import {routine,residents,stories,clock,minute,windowFor,dayShort,dayIndex,syncClock,isShopOpen} from './stories.js'
+import {villageLesson,remiLesson} from './tutorial.js'
+import {routine,residents,stories,clock,minute,windowFor,dayShort,dayIndex,syncClock,isShopOpen} from './stories.js'
 import {room,places as names} from './interior.js'
 import {activities} from './activities.js'
 import {back as cardArt,motif,bagCap,bagUsed,bagSpaceFor,placedDecor} from './market.js'
@@ -7,7 +8,8 @@ let place=-1,offset=0,going=false
 import {mountWorld,sites as mapSites,worldPlots,worldStream,worldRoads,worldBridges} from './world.js'
 import {portrait as avatar} from './actor.js'
 import {tableDetails,tableHTML,spectatorHTML,captureRecap,standings,roundTable,roundCards,paper} from './table.js'
-import {animateClose,capture,transition,ordered,toggleSound,silent,sound} from './motion.js'
+import {animateClose,capture,transition,ordered} from './motion.js'
+import {sound,silent,audioSettings,environment} from './audio.js'
 import {icon,coin,logo} from './hud.js'
 let world,quickSort=false
 import {capturePlan,openingHint,meldLabel,label,rank,suit,view,plan,takePlan,commit,bot,deal} from './game.js'
@@ -80,6 +82,7 @@ function openSignup(tab='register'){
  }else{
   dlg.innerHTML='<h2>Pilih kucingmu</h2><p>Simpan progres dan dapatkan kode rumah.</p>'+tabs+'<div class="avatars">'+[0,1,2,3,4,5,6,7].map(i=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')+'</div><label>Username (3–14 karakter)<input id="name" maxlength="14" placeholder="Nama panggilanmu" value="'+esc(user.name)+'"></label><label>PIN<input id="pin" type="password" maxlength="32" placeholder="Minimal 4 karakter"></label>'+btn('signup','Daftar','primary wide')
  }
+ if(!$('#start').hidden)dlg.insertAdjacentHTML('afterbegin','<button class="x" data-a="x" aria-label="Tutup">×</button>')
  if(!dlg.open)dlg.showModal()
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
@@ -137,7 +140,36 @@ function stopTv(){
  document.querySelector('#tvPlayer')?.remove()
 }
 const bagLabel=()=>icon('bag',18)+'<span>Tas</span><b>'+bagUsed(user)+'/'+bagCap(user)+'</b>'
+function updateSpeakers(){
+ for(const b of document.querySelectorAll('[data-a="sound"]')){
+  b.innerHTML=icon(silent()?'silent':'sound')
+  b.dataset.muted=String(silent())
+  b.setAttribute('aria-haspopup','dialog')
+  b.title=silent()?'Pengaturan suara (dibisukan)':'Pengaturan suara'
+  b.setAttribute('aria-label',b.title)
+ }
+}
+const speakerButton=()=>'<button class="icon speaker" data-a="sound" aria-label="Pengaturan suara">'+icon(silent()?'silent':'sound')+'</button>'
+const startMenu=$('#start')
+function closeMenu(){
+ startMenu.hidden=true
+ startMenu.replaceChildren()
+ root.inert=false
+}
+function showMenu(){
+ root.inert=true
+ startMenu.hidden=false
+ const choices=user.registered
+  ? btn('continueGame',icon('play')+'Ke kampung','primary')+btn('startRemi',icon('cards')+'Main remi')
+  : btn('authTab-register',icon('play')+'Daftar','primary')+btn('authTab-login','Masuk')
+ startMenu.innerHTML='<div class="startContent">'+logo+
+  (user.registered?'<div class="welcome">'+avatar(user.avatar)+esc(user.name)+'</div>':'')+
+  '<div class="startChoices">'+choices+'</div><div class="startTools">'+btn('help',icon('help')+'Cara main')+
+  btn('sound',icon(silent()?'silent':'sound'),'speaker')+'</div></div>'
+ updateSpeakers()
+}
 function home(){
+ closeMenu()
  stopTv()
  pausedAt=null
  place=-1;going=false
@@ -145,15 +177,20 @@ function home(){
  world?.()
  root.innerHTML='<button id="near"></button><div id="village" class="kampung"></div><div class="hud"><div class="brand">'+logo+'</div>'+btn('journal',dayShort[dayIndex()]+' '+clock(minute()),'vClock')+'<div class="profileBar">'+btn('bag',bagLabel(),'bagBtn'+(bagSpaceFor(user,'catnip')<=0?' full':''))+btn('wallet',coin+user.coins)+btn('profile',avatar(user.avatar)+'<span>'+esc(user.name)+'</span>'+icon('edit'),'playerTab')+'</div></div><div id="onlineCount" class="onlineStatus" aria-live="polite"></div><div class="dock">'+btn('help',icon('help'),'round help')+btn('friends',icon('people'),'round friends')+btn('collection',icon('cards')+'<span>Koleksi</span>','library')+btn('lobby',icon('play')+'Main remi','play')+btn('tour',icon('map'),'round tour')+btn('sound',icon(silent()?'silent':'sound'),'round speaker')+'</div>'
  for(const [k,v] of Object.entries({tour:'Peta tujuan',help:'Cara main',friends:'Teman',sound:'Suara',profile:'Edit karakter',collection:'Koleksi',bag:'Tas'}))$('[data-a='+k+']').setAttribute('aria-label',v)
+ updateSpeakers()
  renderOnline();renderInviteBar();pingOnline()
  world=mountWorld($('#village'),{avatar:user.avatar,outfit:user.outfit,accessory:user.accessory,fruitReady:k=>!(user.trees[k]>Date.now()),enter:visit,hasMission:hasMissionAt,user})
 }
-const story=stories({user,save,show,btn,msg,world:()=>{if(place>=0&&!online)home();return world},dlg,refresh:refreshWallet,onPlayBoba:()=>{
+const story=stories({user,save,show,btn,msg,world:()=>{if(place>=0&&!online)home();return world},dlg,refresh:refreshWallet,onTask:destination=>{
+ if(place!==destination)visit(destination)
+ if(place===destination&&!dlg.open)economy.act('task',destination)
+},onPlayBoba:()=>{
  const rules=read('customRules')||DEFAULT_RULES
  local=deal([user,{name:'Boba',avatar:4,bot:true},{name:'Mochi',avatar:1,bot:true}],2,1,rules)
  dlg.close();offline()
 }})
-setInterval(()=>{const c=$('.vClock');if(c)c.textContent=dayShort[dayIndex()]+' '+clock(minute())},500)
+environment(minute())
+setInterval(()=>{environment(minute());const c=$('.vClock');if(c)c.textContent=dayShort[dayIndex()]+' '+clock(minute())},500)
 const economy=activities(user,{save,btn,show,msg,dlg,canDecorate:()=>!online?.private||online.me===online.host,refresh:refreshWallet,onStyleChange:()=>{if(online?.private&&online.me===online.host)sync('style',{style:user.houseStyle,decor:placedDecor(user)})}})
 function refreshWallet(){
  if(!online&&place===2)roomTools()
@@ -171,14 +208,14 @@ function directory(){
 }
 function visit(i,tenant=null){
  if(dlg.open||state)return
- sound('deal')
+ sound('tap')
  if(i>=20){const roomId=routine(i-20).inside;if(roomId!=null&&isShopOpen(roomId))visit(roomId,roomId===8?i-20:null);return story('talk'+(i-20))}
  if(i>=10){economy.harvest(i-10);return}
  if(!isShopOpen(i))return story('shopWait'+i)
  if(i===6){action('join');return}
  if(i!==2)stopTv()
  world?.();place=i;going=false
- root.innerHTML='<div id="inside"><div class="roomTop">'+btn('outside',icon('arrow')+'Keluar')+'<b id="roomTitle">'+names[i]+'</b><div style="display:flex;gap:6px;align-items:center">'+(!online?btn('tour',icon('map'),'icon'):'')+btn('bag',bagLabel(),'bagBtn'+(bagSpaceFor(user,'catnip')<=0?' full':''))+btn('wallet',coin+user.coins)+'</div></div><div id="floor">'+btn('journal',dayShort[dayIndex()]+' '+clock(minute()),'vClock')+'</div><div id="roomTools"></div></div>'
+ root.innerHTML='<div id="inside"><div class="roomTop">'+btn('outside',icon('arrow')+'Keluar')+'<b id="roomTitle">'+names[i]+'</b><div style="display:flex;gap:6px;align-items:center">'+speakerButton()+(!online?btn('tour',icon('map'),'icon'):'')+btn('bag',bagLabel(),'bagBtn'+(bagSpaceFor(user,'catnip')<=0?' full':''))+btn('wallet',coin+user.coins)+'</div></div><div id="floor">'+btn('journal',dayShort[dayIndex()]+' '+clock(minute()),'vClock')+'</div><div id="roomTools"></div></div>'
  $('[data-a=bag]')?.setAttribute('aria-label','Tas')
  world=room($('#floor'),i,user,interact,()=>online,hasMissionAt,tenant)
  roomTools()
@@ -225,7 +262,7 @@ function interact(a){
  if(a==='stand')return sync('stand')
  if(a==='outside')return action('outside')
  if(a==='sit'){
-  if(online?.private)return sync('sit')
+  if(online?.private)return introduceRemi(()=>sync('sit'))
   return lobby(place===2)
  }
  if(online?.private&&a==='decor'){
@@ -235,7 +272,8 @@ function interact(a){
  economy.act(a,place)
 }
 let pausedAt=null,localNextAt=0,localNextPausedAt=null,pendingScores=''
-const shouldPauseOffline=()=>!!state&&!online&&state.phase!=='end'&&(document.hidden||(dlg.open&&(dlg.dataset.kind!=='keep'||local.turn===0)))
+let practicing=false
+const shouldPauseOffline=()=>!!state&&!online&&state.phase!=='end'&&(practicing||document.hidden||(dlg.open&&(dlg.dataset.kind!=='keep'||local.turn===0)))
 function pauseOffline(){
  if(!state||online)return
  if(state.phase==='end'){
@@ -489,8 +527,10 @@ async function sync(op,extra,silent=false){
  finally{busy=false}
 }
 function offline(){
+ const stateBeforeLesson=state
  if(!local.deadline)local.deadline=Date.now()+TURN_MS
  save('local',local);render(view(local,0))
+ if(local.phase!=='end'&&!dlg.open&&!stateBeforeLesson)introduceRemi(()=>{})
  scheduleBot()
 }
 function scheduleBot(){
@@ -538,7 +578,7 @@ function render(s){
   let reward=s.winner===s.me?32:12
   const enteringEnd=!prev||prev.phase!=='end'
   if(enteringEnd){
-   sound("win");user.rounds++
+   sound(s.winner===s.me?'win':'end');user.rounds++
    user.lastMatch={won:s.winner===s.me,champ:s.champ===s.me,bust:!!p.bust,caught:!!p.caught,round:s.round,at:Date.now()}
    if(s.winner===s.me){
     user.wins=(user.wins||0)+1
@@ -560,7 +600,7 @@ function render(s){
   }
   const cover=s.revealedCover
   const proof=s.catchReveal?captureRecap(s,esc):''
-  const scores='<div class="result"><section><small>RONDE '+s.round+' (+'+reward+' koin)</small><h2>'+esc(s.champ!=null?s.players[s.champ].name+' menang pertandingan!':s.note)+'</h2>'+(p.turns!=null?'<p class="turnSummary">'+p.turns+' giliranmu'+(p.firstRivalCeki!=null?' (Ceki lawan pertama setelah '+p.firstRivalCeki+' giliranmu)':' (Lawan belum Ceki)')+'</p>':'')+roundTable(s,esc)+'<p>Target '+r.targetScore+' poin, '+(r.allowNegativeScore?'skor boleh minus':'skor minimal 0')+'</p><small style="display:block;margin:-6px 0 8px;opacity:.8">'+rulesSummary(r)+'</small><p class="nextCountdown" id="nextMeta">'+metaHTML+'</p><div class="stack">'+btn('next',nextLabel,'primary',!!online?.iAmReady)+(online?.private?btn('backHouse','Kembali ke rumah')+btn('leave','Keluar dari rumah'):btn('leave','Kembali ke kampung'))+'</div></section></div>'
+  const scores='<div class="result"><section><small>RONDE '+s.round+' (+'+reward+' koin)</small><h2>'+esc(s.champ!=null?s.players[s.champ].name+' menang pertandingan!':s.note)+'</h2>'+(p.turns!=null?'<p class="turnSummary">'+p.turns+' giliranmu'+(p.firstRivalCeki!=null?' (Ceki lawan pertama setelah '+p.firstRivalCeki+' giliranmu)':' (Lawan belum Ceki)')+'</p>':'')+roundTable(s,esc)+'<p>Target '+r.targetScore+' poin, '+(r.allowNegativeScore?'skor boleh minus':'skor minimal 0')+'</p><p class="nextCountdown" id="nextMeta">'+metaHTML+'</p><div class="stack">'+btn('next',nextLabel,'primary',!!online?.iAmReady)+(online?.private?btn('backHouse','Kembali ke rumah')+btn('leave','Keluar dari rumah'):btn('leave','Kembali ke kampung'))+'</div></section></div>'
   pendingScores=scores
   if(!enteringEnd&&$('.closingScene'))return
   dlg.close()
@@ -575,6 +615,7 @@ function render(s){
  quickSort=false
  const emotes=online?(online.private?online.members.filter(m=>m.seated):online.members).map(m=>m.emote||''):s.players.map((_,k)=>k===0&&localEmote&&Date.now()<localEmote.until?localEmote.text:'')
  root.innerHTML=tableHTML({s,p,mine,manualBot:!online&&!mine&&read('botTempo')==='step',draw,turn,selected,picks,btn,avatar,back,esc,card,hand,emotes})
+ $('.table .navRight').insertAdjacentHTML('afterbegin',speakerButton())
  $('.table').classList.toggle('atHome',!!online?.private)
  $('.table').dataset.phase=mine?s.phase:'waiting'
  document.documentElement.style.setProperty('--motif',motif(user.skin))
@@ -586,9 +627,53 @@ function render(s){
  }
  countdown()
  transition(before,prev,s)
- if(prev&&s.players.some((q,i)=>q.set&&!prev.players[i]?.set))sound('win')
+}
+const lessonKey=()=>'remiTutorial:'+user.playerId
+let afterLesson=null
+function introduceRemi(proceed){
+ if(user.rounds||read(lessonKey()))return proceed()
+ afterLesson=proceed
+ show('Sudah biasa main remi?', '<p>Latihan bersama Mochi dari ambil kartu sampai tutup ronde. Skor pertandinganmu tetap aman.</p><div class="stack">'+
+  btn('lesson0','Aku pemula, ajari aku','primary')+btn('lessonSkip','Aku sudah jago, lewati')+'</div>','lesson')
+}
+function teachVillage(force=false){
+ const key='villageTutorial:'+user.playerId
+ if(!world?.guideCat||dlg.open||(!force&&(user.questsDone||user.rounds||read(key))))return
+ root.inert=true
+ villageLesson(world,skip=>{
+  root.inert=false
+  save(key,true)
+  if(!skip){story('journal');msg('Misi Mochi selesai! Di sini kamu bisa melihat jadwal warga.')}
+ })
 }
 async function action(a){
+ if(a==='villageLesson'){dlg.close();closeMenu();return teachVillage(true)}
+ if(a==='lesson0'||a==='lessonSkip'){
+  const proceed=afterLesson
+  afterLesson=null
+  practicing=a==='lesson0'
+  pauseOffline()
+  dlg.close()
+  const finish=skip=>{
+   practicing=false
+   root.inert=!startMenu.hidden
+   startMenu.inert=false
+   if(proceed)save(lessonKey(),skip?'skip':'beginner')
+   pauseOffline()
+   if(!skip)msg('Latihan selesai! Kamu berhasil menutup ronde.')
+   return proceed?.()
+  }
+  if(!practicing)return finish(true)
+  root.inert=startMenu.inert=true
+  return remiLesson(user,{btn,avatar,back,esc,card},finish)
+ }
+ if(['public','private','list'].includes(a)&&!user.rounds&&!read(lessonKey()))return introduceRemi(()=>action(a))
+ if(a==='continueGame'||a==='startRemi'){
+  closeMenu()
+  if(a==='startRemi')world?.go(1)
+  else teachVillage()
+  return
+ }
  if(a.startsWith('inspect')&&state?.phase==='end'){
   const button=$('[data-a="'+a+'"]'),panel=$('#roundCards')
   if(!button||!panel)return
@@ -641,8 +726,8 @@ async function action(a){
  }
  if(a==='melds'&&state&&state.phase!=='end'){show('Kartu turun',tableDetails(state,esc,avatar),'keep');return}
  if(a==='scores'&&state&&state.phase!=='end'){show('Tabel skor',standings(state,esc,avatar,!!online),'keep');countdown();return}
- if(a==='sort'){quickSort=true;render(state)}
- else if(a==='sound'){toggleSound();$('.speaker').innerHTML=icon(silent()?'silent':'sound');msg(silent()?'Suara mati':'Suara aktif')}
+ if(a==='sort'){sound('fan');quickSort=true;render(state)}
+ else if(a==='sound')audioSettings(updateSpeakers)
  else if(a==='tour'){
   const mx=x=>((x+1280)/2560)*360,my=y=>((y+780)/1560)*230
   const curPos=place>=0&&mapSites[place]?{x:mapSites[place].x,y:mapSites[place].y+28}:world?.pos?.()||{x:0,y:41}
@@ -739,7 +824,7 @@ async function action(a){
   clearTimeout(cloudTimer)
   for(const key of Object.keys(user))delete user[key]
   Object.assign(user,{quests:{}},{name:'',avatar:0,rounds:0,skin:0,registered:false,playerId:'PLR-'+hex(3),houseCode:hex(3),coins:25,fruit:0,bag:0,bagItems:[],trees:{},cool:{},outfit:0,decor:[],hiddenDecor:[],outfits:[],friends:[],wins:0,matchWins:0,cekiCatches:0,jokerCloses:0,questsDone:0,houseStyle:{wall:0,floor:0,rug:0},walls:[0],floors:[0],rugs:[0],skins:[0]})
-  home();openSignup('login')
+  home();showMenu()
  }
  else if(a==='leaderboard'){
   const data=await api('leaderboard')
@@ -756,7 +841,7 @@ async function action(a){
   authToken=data.authToken;save('authToken',authToken)
   Object.assign(user,data.profile)
   localStorage.setItem('profile',JSON.stringify(user))
-  home();msg('Akun Cloud siap! Progres tersimpan otomatis')
+  home();if(!pendingInvite)teachVillage()
   if(pendingInvite){const c=pendingInvite;pendingInvite=null;show('Undangan '+c,btn('room'+c,'Gabung meja','primary'))}
  }
  else if(a==='login'){
@@ -766,7 +851,7 @@ async function action(a){
   authToken=data.authToken;save('authToken',authToken)
   Object.assign(user,data.profile)
   localStorage.setItem('profile',JSON.stringify(user))
-  home();msg('Selamat datang kembali, '+user.name+'!')
+  home();if(!pendingInvite)teachVillage()
   if(pendingInvite){const c=pendingInvite;pendingInvite=null;show('Undangan '+c,btn('room'+c,'Gabung meja','primary'))}
  }
  else if(a==='copyHouse'){try{await navigator.clipboard.writeText(location.origin+'/?room='+user.houseCode);msg('Kode rumah '+user.houseCode+' tersalin')}catch{msg('Kode rumah '+user.houseCode)}}
@@ -781,7 +866,10 @@ async function action(a){
   dlg.close();await sync('config',{size,decks,rules})
  }
  else if(a==='lobby'){world?.go(1)}
- else if(a==='help')show('Cara main',guide(state?.rules||online?.rules||DEFAULT_RULES),state&&state.phase!=='end'?'keep':'')
+ else if(a==='help'){
+  afterLesson=null
+  show('Cara main',(user.registered&&world?.guideCat?btn('villageLesson','Latihan di kampung','wide'):'')+(!online?btn('lesson0','Belajar remi bersama Mochi','primary wide'):'')+guide(state?.rules||online?.rules||DEFAULT_RULES),state&&state.phase!=='end'?'keep':'')
+ }
  else if(['offline','public','private'].includes(a))setup(a)
  else if(a.startsWith('start-')){
   const size=+$('#size').value,decks=+$('#decks').value,rules=readRulesFromForm()
@@ -821,7 +909,7 @@ async function action(a){
   if(online)await sync('backHouse')
  }
  else if(a==='leave'){if(online)await sync('leave');else{if(local?.phase==='end'&&local.champ!=null){local=null;save('local',null)}home()}}
- else if(a.startsWith('pick')){if(state.turn!==state.me||!['draw','discard'].includes(state.phase))return;const x=+a.slice(4);picks=picks.includes(x)?picks.filter(y=>y!==x):[...picks,x];selected=state.phase==='discard'&&picks.length===1?picks[0]:null;render(state)}
+ else if(a.startsWith('pick')){if(state.turn!==state.me||!['draw','discard'].includes(state.phase))return;const x=+a.slice(4);sound(picks.includes(x)?'move':'take');picks=picks.includes(x)?picks.filter(y=>y!==x):[...picks,x];selected=state.phase==='discard'&&picks.length===1?picks[0]:null;render(state)}
  else if(a.startsWith('take')){
   const r=state.rules||DEFAULT_RULES
   const extra=state.pile.slice(+a.slice(4)),me=state.players[state.me]
@@ -849,7 +937,7 @@ document.addEventListener('carddrop',e=>{
 })
 document.onclick=e=>{
  const b=e.target.closest('[data-a]')
- if(b?.dataset.a){if(b.dataset.a!=='sound')sound('tap');action(b.dataset.a).catch(e=>msg(e.message))}
+ if(b?.dataset.a){if(!/^(sound|sort|draw|discard|take|close|card|pick|ceki|confirm)/.test(b.dataset.a))sound('tap');action(b.dataset.a).catch(e=>msg(e.message))}
 }
 document.addEventListener('keydown',e=>{
  if(!dlg.open)return
@@ -858,9 +946,12 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&(e.target.id==='name'||e.target.id==='pin')&&!user.registered)action('signup')
  if(e.key==='Enter'&&(e.target.id==='loginId'||e.target.id==='loginPin'))action('login')
 })
-dlg.oncancel=e=>{if(!user.registered||online&&!state&&!online.private)e.preventDefault()}
+dlg.oncancel=e=>{if((!user.registered&&startMenu.hidden)||online&&!state&&!online.private)e.preventDefault()}
 home()
 const code=(new URLSearchParams(location.search).get('room')||'').trim().toUpperCase()
+const invited=/^[A-F0-9]{6}$/.test(code)
+if(!invited&&!read('room'))showMenu()
+setTimeout(()=>$('#splash')?.remove(),Math.max(0,1250-performance.now()))
 if(authToken){
  setCookie('remi_auth',authToken)
  localStorage.setItem('authToken',JSON.stringify(authToken))
@@ -869,7 +960,11 @@ if(authToken){
    const changed=!user.registered||user.name!==d.profile.name||user.avatar!==d.profile.avatar
    Object.assign(user,d.profile)
    localStorage.setItem('profile',JSON.stringify(user))
-   if(changed&&!state&&place<0)home()
+   if(changed&&!state&&place<0){
+    const atMenu=!startMenu.hidden
+    home()
+    if(atMenu)showMenu()
+   }
    else{refreshWallet();const nm=$('.playerTab span');if(nm)nm.textContent=user.name}
    if(code&&/^[A-F0-9]{6}$/.test(code)){
     history.replaceState(null,'','/')
@@ -881,17 +976,33 @@ if(authToken){
  }).catch(e=>{
   if(e.message.includes('tidak valid')){
    authToken=null;setCookie('remi_auth','',0);localStorage.removeItem('authToken')
-   if(!user.registered)openSignup('login')
+   if(!user.registered&&startMenu.hidden)openSignup('login')
   }
  })
 }else if(code&&/^[A-F0-9]{6}$/.test(code)){
  history.replaceState(null,'','/')
  if(!user.registered){pendingInvite=code;openSignup()}
  else{show('Undangan '+code,btn('room'+code,'Gabung meja','primary'))}
-}else if(!user.registered){
- openSignup()
+}else if(startMenu.hidden){
+ showMenu()
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')
+const isMobileDevice=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+if(isMobileDevice&&!matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches){
+ const tryFullscreen=()=>{
+  document.removeEventListener('click',tryFullscreen,true)
+  document.removeEventListener('touchend',tryFullscreen,true)
+  const el=document.documentElement
+  if(document.fullscreenElement||document.webkitFullscreenElement)return
+  if(el.requestFullscreen){
+   el.requestFullscreen({navigationUI:'hide'}).catch(()=>el.requestFullscreen().catch(()=>{}))
+  }else if(el.webkitRequestFullscreen){
+   try{el.webkitRequestFullscreen()}catch{}
+  }
+ }
+ document.addEventListener('click',tryFullscreen,true)
+ document.addEventListener('touchend',tryFullscreen,true)
+}
 
 
 

@@ -20,6 +20,19 @@ test('Sif malam melintasi tengah malam dan selesai pukul 06.00',()=>{
  assert(!windowFor(residents[3]).open)
  assert(windowFor(residents[0]).open)
 })
+test('Petunjuk misi muncul sekali per pemain saat misi tersedia',()=>{
+ const user={playerId:'baru',fruit:0,cool:{}}
+ let body
+ const handle=stories({user,show:(_,html)=>body=html,btn:()=>''})
+ at(500)
+ handle('talk0')
+ assert.match(body,/MISI PERTAMAMU/)
+ handle('talk0')
+ assert.doesNotMatch(body,/MISI PERTAMAMU/)
+ user.playerId='kedua'
+ handle('talk0')
+ assert.match(body,/MISI PERTAMAMU/)
+})
 test('Hadiah satu kali per sif dan tidak bisa diklaim terlambat',()=>{
  const user={coins:0,fruit:6,rounds:0,cool:{}}
  const nop=()=>{}
@@ -221,4 +234,26 @@ test('Butik tutup, peringatan misi dan jam bersama kembali ke jam pribadi saat m
  handle('shopSkip4')
  assert.equal(values.get('clockMode'),'personal')
  assert.equal(minute(),540)
+})
+
+test('Ajakan Cimol dan Oyen membuka aktivitas toko, obrolan tidak mengubah misi',()=>{
+ for(const [i,t,shop] of [[2,960,3],[1,1440+720,4]]){
+  at(t)
+  const user={cool:{},rounds:0},started=[],nop=()=>{}
+  let body
+  const handle=stories({user,save:nop,show:(_,html)=>body=html,btn:a=>a,msg:nop,dlg:{close:nop},refresh:nop,onTask:k=>started.push(k),onPlayBoba:()=>assert.fail('Remi terbuka')})
+  handle('chat'+i)
+  assert.ok(body.includes('reply'+i+'1')&&body.includes('reply'+i+'2'))
+  handle('reply'+i+'1')
+  const first=body
+  handle('reply'+i+'2')
+  assert.notEqual(body,first)
+  assert.deepEqual(user.quests,{})
+  handle('accept'+i)
+  assert.deepEqual(started,[shop])
+  user.cool[shop]=Date.now()+90000
+  handle('accept'+i)
+  assert.ok(body.includes('claim'+i))
+  assert.deepEqual(started,[shop])
+ }
 })

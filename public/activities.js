@@ -27,7 +27,7 @@ export function activities(user,{save,btn,show,msg,dlg,refresh,onStyleChange,can
    const locked=rule&&cur<rule.min
    let label,actName,cls,disabled
    if(k==='decor'&&got){
-    if(placed){label='Simpan';actName='unequip-decor-'+i;cls='';disabled=false}
+    if(placed){label='Bongkar';actName='unequip-decor-'+i;cls='';disabled=false}
     else{label='Pasang';actName='purchase-decor-'+i;cls='primary';disabled=false}
    }else{
     label=active?'Dipakai':got?'Pakai':allowed?price+' koin':'Beli di toko'
@@ -35,8 +35,7 @@ export function activities(user,{save,btn,show,msg,dlg,refresh,onStyleChange,can
     cls=active?'':'primary'
     disabled=active||!got&&(!allowed||locked||price>user.coins)
    }
-   const statusNote=k==='decor'&&got?'<small class="merchReq">'+(placed?'Terpasang di rumah':'Disimpan (tidak tampil)')+'</small>':''
-   const desc=locked?'<small class="merchReq">'+icon('lock',12)+' '+rule.label+' ('+cur+'/'+rule.min+')</small>':statusNote
+   const desc=locked?'<small class="merchReq">'+icon('lock',12)+' '+rule.label+' ('+cur+'/'+rule.min+')</small>':''
    const art=k==='outfit'?'<button class="tryOn" data-a="tryOn'+i+'" aria-label="'+name+'" title="'+name+'">'+sample(k,i)+'</button>':sample(k,i)
    return '<div class="merch">'+art+'<div class="merchInfo"><b>'+name+'</b>'+desc+'</div>'+btn(actName,label,cls,disabled)+'</div>'
   }).join('')
@@ -49,7 +48,7 @@ export function activities(user,{save,btn,show,msg,dlg,refresh,onStyleChange,can
   ]
   const accLabels=['Lepas','Pita','Daun','Kacamata']
   const wardrobe=k==='outfit'?'<div class="closet"><figure><canvas width="240" height="240"></canvas><figcaption></figcaption></figure><div>'+accLabels.map((label,i)=>'<button data-a="wear'+i+'" aria-label="'+label+'" title="'+label+'" class="'+((user.accessory||0)===i?'primary':'')+'"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="#51352b" fill="none" stroke-width="2" stroke-linecap="round">'+accessories[i]+'</svg></button>').join('')+'</div></div>':''
-  const unequipAll=k==='decor'&&placedDecor(user).length>0?btn('unequip-decor-all','Simpan semua perabot','wide'):''
+  const unequipAll=k==='decor'&&placedDecor(user).length>0?btn('unequip-decor-all','Bongkar semua perabot','wide'):''
   show(title,wardrobe+(wardrobe&&!allowed?'':wallet())+tabs+list+unequipAll+(k==='decor'&&!user.houseReward?btn('achievement','3 perabot (Klaim 60 koin)','primary wide',user.decor.length<3):'')+(!allowed?'<small>Belanja baru di '+({skin:'Pos Ronda atau Minimarket',outfit:'Butik',decor:'Griya Kayu',wall:'Griya Kayu',floor:'Griya Kayu',rug:'Griya Kayu'})[k]+'.</small>':''))
   if(wardrobe)tryOn(look)
  }
@@ -80,9 +79,7 @@ export function activities(user,{save,btn,show,msg,dlg,refresh,onStyleChange,can
   return '<div class="bagBox"><div class="bagHead"><b>'+tier[0]+'</b><span>'+used+'/'+cap+' slot</span></div><div class="bagGrid" style="--bag-cols:'+cols+'">'+cells+'</div>'+action+'</div>'
  }
  function pocket(){
-  const used=bagUsed(user)
-  const hint=user.fruit>0?'<small class="bagHint">Bawa '+user.fruit+' catnip — jual di Warung ('+(user.fruit*8)+' koin)</small>':used===0?'<small class="bagHint">Tas masih kosong. Panen catnip di kebun!</small>':''
-  show('Tas',bagCard()+hint)
+  show('Tas',bagCard())
  }
  const earn=n=>{user.coins+=n;store();msg('+'+n+' koin')}
  function act(a,place){
@@ -121,7 +118,7 @@ export function activities(user,{save,btn,show,msg,dlg,refresh,onStyleChange,can
    user.hiddenDecor=[...new Set(user.decor)]
    if(user.tvOn){user.tvOn=false;user.tvVideo=null;document.querySelector('#tvPlayer')?.remove()}
    onStyleChange?.();store()
-   msg('Semua perabot disimpan')
+   msg('Semua perabot dibongkar')
    shop('decor',[2,5].includes(place))
   }
   else if(a.startsWith('unequip-decor-')){

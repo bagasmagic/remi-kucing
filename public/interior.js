@@ -19,6 +19,7 @@ const stations=[
  [['Daftar kamar','directory'],['Kembali','outside']]
 ]
 const ink='#4a302a',ivory='#fff4cf',gold='#ffca5f'
+import {monitorTV} from './audio.js'
 export function room(root,index,user,interact,session,hasMission=()=>false,tenant=null){
  const r=()=>session(),privateRoom=()=>!!r()?.private
  const c=document.createElement('canvas'),g=c.getContext('2d')
@@ -758,8 +759,8 @@ export function room(root,index,user,interact,session,hasMission=()=>false,tenan
   if(!tvBox||tvBox.dataset.vid!==user.tvVideo){
    tvBox?.remove()
    tvBox=document.createElement('div');tvBox.id='tvPlayer';tvBox.className='tvScreen';tvBox.dataset.vid=user.tvVideo
-   tvBox.innerHTML='<iframe title="YouTube" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/'+user.tvVideo+'?autoplay=1&playsinline=1&controls=0&modestbranding=1&iv_load_policy=3&fs=0&rel=0&loop=1&playlist='+user.tvVideo+'"></iframe>'
-   document.body.append(tvBox);tvVid=user.tvVideo;tvGeom=''
+   tvBox.innerHTML='<iframe title="YouTube" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/'+user.tvVideo+'?enablejsapi=1&origin='+encodeURIComponent(location.origin)+'&autoplay=1&playsinline=1&controls=0&modestbranding=1&iv_load_policy=3&fs=0&rel=0&loop=1&playlist='+user.tvVideo+'"></iframe>'
+   document.body.append(tvBox);monitorTV(tvBox.querySelector('iframe'));tvVid=user.tvVideo;tvGeom=''
   }
   tvBox.classList.remove('audioOnly')
   const cb=c.getBoundingClientRect()

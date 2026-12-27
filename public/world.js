@@ -412,6 +412,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
  }
  const mod=(n,m)=>((n%m)+m)%m
  const comicBubble=(msg,speakerX,speakerY)=>{
+  if(document.querySelector('.villageCoach'))return
   ctx.font='900 10.5px Nunito, sans-serif'
   const maxLineW=168,words=String(msg).split(/\s+/).filter(Boolean),lines=[]
   let cur=''
@@ -581,7 +582,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
   return nearest
  }
  function input(e){
-  if(document.querySelector('dialog[open]'))return
+  if(document.querySelector('dialog[open],#coach'))return
   const k=/^Key[WASD]$/.test(e.code)?e.code.slice(3).toLowerCase():e.key.toLowerCase()
   if(keys.includes(k)){
    e.preventDefault();pressed.add(k);clear()
@@ -748,6 +749,25 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
   window.removeEventListener('blur',reset);observer.disconnect();cancelAnimationFrame(raf);canvas.remove()
  }
  cleanup.go=go;cleanup.center=()=>{cx=x;cy=y-77};cleanup.pos=()=>({x,y})
+ cleanup.guideCat=()=>{
+  clear();reset()
+  const [u,v]=[...grid.values()].filter(([a,b])=>Math.abs(a-x)<145&&Math.abs(b-y)<135)
+   .sort(([a,b],[c,d])=>dist(a-x-85,b-y+65)-dist(c-x-85,d-y+65))[0]||[x,y]
+  const guest={x:u,z:v,draw(t){
+   drawActor(ctx,{x:u,y:v,dir:1.8,moving:false,time:t,avatar:1,id:'guide',scale:1.08})
+   put(u,v-107,()=>{box(-38,-13,76,26,'#ffcf53',ink,2,12);text('Mochi !',0,0,14,ink)})
+  }}
+  objects.push(guest)
+  return {
+   rect(){
+    const r=canvas.getBoundingClientRect()
+    return {left:r.left+width/2+(u-cx-48)*z,top:r.top+height/2+(v-cy-126)*z,width:96*z,height:140*z}
+   },
+   approach(){find(u,v+35)},
+   arrived(){return !route.length},
+   remove(){objects.splice(objects.indexOf(guest),1);clear()}
+  }
+ }
  return cleanup
 }
 

@@ -395,8 +395,17 @@ export function light(){
  const h=minute()/60
  return {dark:Math.max(0,Math.min(1,(Math.abs(h-12)-5)/2)),warm:Math.max(0,1-Math.abs(Math.abs(h-12)-6))}
 }
-const chatTurn=new Map()
-export function stories({user,save,show,btn,msg,world,dlg,refresh,onPlayBoba}){
+const chats=[
+ ['Anak kucing yang suka tidur di keranjang kopi itu enaknya dikasih nama apa?',
+  ['Kopi aja!','Kopi! Coba nanti kupanggil pas dia bangun.'],['Gimana kalau Bantal?','Hahaha, cocok! Dia suka tidur di atas kepalaku.']],
+ ['Aku mau bikin pita dua warna. Mint cocoknya sama apa?',
+  ['Kuning muda, biar cerah.','Kayak es lemon pakai daun mint, ya? Aku suka!'],['Putih aja, biar lembut.','Eh, aku masih punya renda putih. Pas banget!']],
+ ['Kalau ada es krim baru di minimarket, kamu mau rasa apa?',
+  ['Mangga yang agak asam!','Aku juga suka mangga! Apalagi kalau ada potongan buahnya.'],['Cokelat dobel, dong.','Sama! Aku selalu makan bagian cokelatnya duluan.']],
+ ['Kalau lagi ronda terus ngantuk, biasanya kamu ngapain?',
+  ['Jalan keliling sebentar.','Boleh juga. Sekalian aku cek lampu gang sebelah.'],['Nyanyi pelan-pelan.','Aku pernah coba. Oyen malah ikut nyanyi dari jendela!']]
+]
+export function stories({user,save,show,btn,msg,world,dlg,refresh,onTask,onPlayBoba}){
  user.quests??={}
  const count=n=>n.task?user.cool[n.task]||0:user.rounds
  function warning(target){
@@ -414,18 +423,29 @@ export function stories({user,save,show,btn,msg,world,dlg,refresh,onPlayBoba}){
   if(recent?.champ)return greet+', '+name+'! Selamat ya barusan jadi juara satu!'
   if(recent?.won)return greet+', '+name+'! Keren tadi menang ronde '+recent.round+'!'
   if(recent?.bust)return greet+', '+name+'! Tadi sempat Ngebom ya? Santai, next ronde pasti rapi.'
-  return greet+', '+name+'! '+['Catnip di kebun sudah harum, lho.','Eh, pitaku nyangkut di ekor lagi!','Mau adu ingatan sambil ngemil?','Temani aku ronda sambil main satu ronde, yuk.'][i]
+  return greet+', '+name+'! '+['Catnip di kebun sudah harum, lho.','Eh, pitaku nyangkut di ekor lagi!','Aku baru selesai menata rak camilan.','Angin di pos ronda adem banget.'][i]
  }
- function talk(i,extraChat=''){
+ function talk(i){
   const n=residents[i],win=windowFor(n),q=user.quests[i],active=q?.start===win.start
   const isAct=isResidentActive(i)
   const ready=i===0?user.fruit>=2:count(n)>q?.before
   let content='<p><small>'+greeting(i)+'</small></p>'
-  if(extraChat)content+='<p style="background:#fff9eb;border:1px solid #d5b47c;border-radius:12px;padding:8px 12px">“'+extraChat+'”</p>'
-  content+='<p>'+n.intro+'</p>'
-  if(!win.open)content+='<p>Misi aktif tiap '+formatDays(n.days)+' jam '+clock(n.start)+'–'+clock(n.end)+' ya! ('+(isAct?(n.ronda?'Sedang ronda':'Sedang beraktivitas'):'Sedang istirahat')+')</p>'+btn('chat'+i,'Ngobrol santai','wide')+btn('journal','Lihat jadwal','wide')
-  else if(active&&q.done)content='<p><small>'+greeting(i)+'</small></p>'+(extraChat?'<p style="background:#fff9eb;border:1px solid #d5b47c;border-radius:12px;padding:8px 12px">“'+extraChat+'”</p>':'')+'<p>'+n.finish+'</p><p>Makasih buat hari ini, besok ngobrol lagi ya.</p>'+btn('chat'+i,'Ngobrol santai','wide')
-  else content+='<p class="balance">'+n.goal+' (+'+n.reward+' koin)</p><p>Sebelum '+clock(n.end)+' ('+(win.end-now())+' menit kampung lagi)</p>'+(active?(i===3&&!ready?btn('playBoba','Main remi sekarang','primary wide')+btn('claim'+i,'Serahkan','wide',!ready):btn('claim'+i,'Serahkan','primary wide',!ready)):btn('accept'+i,i===3?'Main remi sekarang!':'Boleh, ayo!','primary wide'))+btn('chat'+i,'Ngobrol santai','wide')
+  if(!win.open)content+='<p>Misi aktif tiap '+formatDays(n.days)+' jam '+clock(n.start)+'–'+clock(n.end)+' ya! ('+(isAct?(n.ronda?'Sedang ronda':'Sedang beraktivitas'):'Sedang istirahat')+')</p>'+btn('journal','Lihat jadwal','wide')
+  else if(active&&q.done)content+='<p>'+n.finish+'</p>'
+  else{
+   const label=['Aku carikan catnip','Pilah kain di butik','Main tebak kartu di minimarket','Main remi sekarang'][i]
+   const tipKey='missionTutorial:'+user.playerId
+   if(!user.questsDone&&!localStorage.getItem(tipKey)){
+    content='<div class="lessonNote"><b>! &nbsp; MISI PERTAMAMU</b><p>Tanda seru di nama kucing berarti ada misi. '+(active?'':'Ketuk <strong>'+label+'</strong> untuk menerima misi. ')+'Selesaikan sebelum jam yang tertera, lalu temui '+n.name+' lagi untuk mengambil koin. Ketuk jam kampung untuk melihat jadwal warga.</p></div>'+content
+    localStorage.setItem(tipKey,'1')
+   }
+   if(!active)content+='<p>'+n.intro+'</p>'
+   content+='<p class="balance">'+n.goal+' (+'+n.reward+' koin)</p><p>Sebelum '+clock(n.end)+' ('+(win.end-now())+' menit kampung lagi)</p>'
+   if(!active)content+=btn('accept'+i,label,'primary wide')
+   else if(ready)content+=btn('claim'+i,i===0?'Serahkan catnip':'Ambil hadiah','primary wide')
+   else if(i!==0)content+=btn(i===3?'playBoba':'accept'+i,label,'primary wide')
+  }
+  content+=btn('chat'+i,'Ngobrol santai','wide')
   show(n.name+': '+n.title,content)
  }
  return function handle(a){
@@ -457,22 +477,26 @@ export function stories({user,save,show,btn,msg,world,dlg,refresh,onPlayBoba}){
    }).join('')
    show('Jam kampung ('+dayName()+', '+clock(m)+' '+phaseLabel[timePhase(m)]+')',(shared()?'<p>Jam bersama aktif</p>':btn('syncVillage','Ikuti jam bersama','wide'))+'<div class="diary">'+residentList+'</div><h3 style="margin:14px 0 4px;font-size:16px">Jam buka toko</h3><div class="diary">'+shopList+'</div>')
   }else if(/^chat[0-3]$/.test(a)){
-   const i=+a.at(-1),slot=(chatTurn.get(i)||0)+1
-   chatTurn.set(i,slot)
-   const loc=routine(i).inside
-   const line=residentChatter(i,Date.now()/1000,{force:true,slot,minute:minute(),user,place:loc==null?'jalan':loc})
-   talk(i,line)
+   const i=+a.at(-1),[question,left,right]=chats[i]
+   show(residents[i].name,'<p>'+question+'</p>'+btn('reply'+i+'1',left[0],'wide')+btn('reply'+i+'2',right[0],'wide')+btn('talk'+i,'Kembali','wide'))
+  }else if(/^reply[0-3][12]$/.test(a)){
+   const i=+a.at(-2),answer=chats[i][+a.at(-1)][1]
+   show(residents[i].name,'<p>'+answer+'</p>'+btn('talk'+i,'Kembali','wide')+btn('x','Sampai nanti!','primary wide'))
   }else if(a==='playBoba'){
-   dlg.close();onPlayBoba?.()
+   return handle('accept3')
   }else if(/^(accept|talk|claim|wait|meet)[0-3]$/.test(a)){
    const i=+a.at(-1),n=residents[i],w=windowFor(n),q=user.quests[i]
    if(a.startsWith('meet')){dlg.close();world().go(20+i)}
    else if(a.startsWith('wait')){
     show('Tunggu sampai '+dayName(w.next)+' '+clock(n.start)+'?', '<p>Waktu bakal maju ke jadwal itu ya.</p>'+warning(w.next)+btn('skip'+i,'Tunggu','primary wide'))
    }else if(a.startsWith('accept')&&w.open){
-    user.quests[i]={start:w.start,before:count(n)}
-    save('profile',user);dlg.close()
-    if(i===3&&onPlayBoba)onPlayBoba()
+    if(q?.start!==w.start){
+     user.quests[i]={start:w.start,before:count(n)}
+     save('profile',user)
+    }else if(q.done||i===0||count(n)>q.before){talk(i);return true}
+    dlg.close()
+    if(n.task&&onTask)onTask(n.task)
+    else if(i===3&&onPlayBoba)onPlayBoba()
     else msg(n.goal)
    }else if(a.startsWith('claim')&&w.open&&q?.start===w.start&&!q.done&&(i===0?user.fruit>=2:count(n)>q.before)){
     if(i===0)user.fruit-=2

@@ -18,6 +18,8 @@ nav button,.actions button:not(.primary){color:#203f36}
 
 .ruleBox[open] summary{margin-bottom:8px}
 .ruleBox label{margin:8px 0;font-size:13px}
+.ruleBox>label:not(.ruleCheck){flex-direction:column;align-items:stretch;gap:4px}
+.ruleBox select{width:100%;max-width:100%;min-width:0}
 .ruleBox select,.ruleBox input[type=number]{padding:7px 10px;min-height:36px;border-radius:10px;font-size:13px;background:#fffaf0}
 .ruleBox input[type=number]{width:78px;text-align:right}
 .ruleCheck{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:7px 0;font-size:13px;cursor:pointer}
@@ -27,7 +29,8 @@ nav button,.actions button:not(.primary){color:#203f36}
 .ruleGrid input[type=number]{width:100%}
 .rulePreset{margin:12px 0 4px}
 .rulePreset span,.videoField span{white-space:nowrap;flex-shrink:0}
-.rulePreset select,.videoField input{flex:1;min-width:0}
+.rulePreset select{flex:0 1 auto;min-width:0;max-width:100%}
+.videoField input{flex:1;min-width:0}
 .ruleSub{margin:10px 0 2px;font-size:12px;font-weight:800;color:#6e4b30;text-transform:uppercase;letter-spacing:.04em}
 
 
