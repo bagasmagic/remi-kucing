@@ -19,7 +19,7 @@ await click('discard')
 if(await page.locator('[data-a=ceki]').count())await click('ceki')
 await page.waitForTimeout(6500)
 console.log(await page.locator('.status').textContent())
-await click('exit');await click('leave');await click('lobby');await click('seat0');await click('public')
+await click('exit');await click('leave');await click('lobby');await click('seat0');await click('list');await click('public')
 await page.selectOption('#size','2');await click('start-public')
 await page.waitForSelector('[data-a=copy]',{timeout:6000})
 const code=(await page.locator('dialog h2').textContent()).split(' ')[1]

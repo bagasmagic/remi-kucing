@@ -7,7 +7,7 @@ function coach(count,done){
  const layer=document.createElement('div')
  layer.id='coach'
  layer.className=count===3?'villageCoach':'remiCoach'
- layer.innerHTML='<div class="practice" inert></div><button class="spot"></button><div class="coachNote" role="status"><div class="coachHead">'+portrait(1)+'<span>Mochi</span><small></small><button class="skip">Lewati</button></div><div class="progressTrack"><i></i></div><strong></strong><div class="tip"></div></div>'
+ layer.innerHTML='<div class="practice" inert></div><button class="spot"></button><div class="coachNote" role="status"><div class="coachHead">'+portrait(count===3?1:8)+'<span>'+(count===3?'Mochi':'Oyen')+'</span><small></small><button class="skip">Lewati</button></div><div class="progressTrack"><i></i></div><strong></strong><div class="tip"></div></div>'
  document.body.append(layer)
  const board=layer.firstChild,spot=layer.querySelector('.spot'),note=layer.lastChild
  let raf,finished=false
@@ -60,9 +60,9 @@ export function villageLesson(world,done){
    if(!cat.arrived())return requestAnimationFrame(meet)
    spot.disabled=false
    board.innerHTML='<div class="practiceQuest"><button class="primary wide">Terima misi</button></div>'
-   point(2,'Misi pertamamu','Cari tahu kapan warga punya misi. Terima dulu misinya, lalu buka jam kampung.',()=>board.querySelector('button').getBoundingClientRect(),()=>{
+   point(2,'Misi pertamamu','Ketuk <b>Terima misi</b>.',()=>board.querySelector('button').getBoundingClientRect(),()=>{
     board.replaceChildren()
-    point(3,'Cek jadwal','Ketuk <b>jam kampung</b> untuk melihat jadwal warga dan menyelesaikan latihan.',()=>document.querySelector('.vClock').getBoundingClientRect(),()=>finish())
+    point(3,'Cek jadwal','Ketuk <b>jam kampung</b> untuk melihat jadwal warga.',()=>document.querySelector('.vClock').getBoundingClientRect(),()=>finish())
    })
   }
   meet()
@@ -70,7 +70,7 @@ export function villageLesson(world,done){
 }
 
 export function remiLesson(user,ui,done){
- const game=deal([user,{name:'Mochi',avatar:1,bot:true}])
+ const game=deal([user,{name:'Oyen',avatar:8,bot:true}])
  game.players[0].hand=[30,31,7,8,12,14]
  game.players[1].hand=[0,1,2,3,4,5,10]
  game.j=10
@@ -81,16 +81,16 @@ export function remiLesson(user,ui,done){
  const {board,point,finish}=coach(10,done)
  let picks=[]
  const actions=[
-  ['draw','Ambil kartu','Ketuk <b>Dek</b>. Kita cari 7♥ untuk melengkapi Seri.'],
-  ['pick30','Pilih 5♥','Seri berisi minimal tiga kartu berurutan dengan lambang sama. Mulai dari <b>5♥</b>.'],
+  ['draw','Ambil kartu','Ambil 7♥ dari <b>Dek</b>.'],
+  ['pick30','Pilih 5♥','Seri perlu minimal 3 kartu berurutan dengan lambang sama.'],
   ['pick31','Pilih 6♥','Ketuk <b>6♥</b> untuk melanjutkan urutan.'],
   ['pick32','Pilih 7♥','Tambahkan <b>7♥</b> yang baru kamu ambil.'],
   ['manual','Turunkan Seri','Ketuk <b>Turunkan</b> untuk memindahkan 5♥ 6♥ 7♥ ke meja.'],
   ['pick14','Pilih buangan','Simpan 8♣ dan 9♣. Pilih <b>2♦</b> yang tidak terhubung.'],
   ['discard','Akhiri giliran','Ketuk <b>Buang</b> untuk melepas 2♦.'],
-  ['ceki','Umumkan Ceki','Kamu tinggal menunggu kartu penentu. Tekan <b>Ceki!</b> sebelum giliran Mochi.'],
+  ['ceki','Umumkan Ceki','Tunggu satu kartu lagi. Tekan <b>Ceki!</b> sebelum giliran Oyen.'],
   ['draw','Giliranmu lagi','Ketuk <b>Dek</b> untuk melengkapi 8♣ dan 9♣.'],
-  ['close','Tutup ronde','Kamu dapat 7♣! Seri 7♣ 8♣ 9♣ lengkap. Ketuk <b>Tutup</b> dengan K♣.']
+  ['close','Tutup ronde','Seri 7♣ 8♣ 9♣ lengkap. Ketuk <b>Tutup</b> dengan K♣.']
  ]
  function render(i){
   const s=view(game,0),p=s.players[0]

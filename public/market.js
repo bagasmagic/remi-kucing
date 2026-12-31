@@ -1,8 +1,9 @@
-﻿import {preview} from './furnish.js'
+import {outfitIcon} from './actor.js'
+import {preview} from './furnish.js'
 export const items={
  outfit:[['Kaus Jalan',0],['Varsity Ceri',65],['Pelaut',110],['Hoodie Mint',150],['Songket Plum',210],['Jaket Denim',175],['Kimono Senja',240],['Jubah Juara',320]],
  decor:[null,['TV tabung',180],['Kulkas mint',230],['Poster juara',175],['Sofa madu',300],['Akuarium',400]],
- skin:[['Telapak laut',0],['Hati kopi',110],['Wajik giok',170],['Raja (Terbatas)',260],['Surya (Terbatas)',360]]
+ skin:[['Telapak laut',0],['Hati kopi',110],['Wajik giok',170],['Raja (Terbatas)',260],['Surya (Terbatas)',360],['Jawara Oyen',0]]
 }
 export const CATNIP_STACK=5
 export const bagTiers=[['Tas Kecil',0,6],['Tas Sedang',140,12],['Tas Besar',280,20]]
@@ -15,6 +16,7 @@ export function bagSlots(u){
   slots.push({type:'catnip',name:'Catnip',count:n,maxStack:CATNIP_STACK})
   rem-=n
  }
+ for(const id of u?.fish||[])slots.push({type:'fish',id,count:1,maxStack:1})
  const extras=Array.isArray(u?.bagItems)?u.bagItems:[]
  for(const it of extras){
   if(!it||typeof it!=='object')continue
@@ -68,6 +70,7 @@ export const houseStyles={
 export const unlockRules={
  'decor-3':{stat:'wins',min:3,label:'Menang 3 ronde remi'},
  'decor-5':{stat:'matchWins',min:1,label:'Menangi satu pertandingan'},
+ 'skin-5':{stat:'oyenReward',min:10,label:'Menangi 10 duel Oyen'},
  'skin-3':{stat:'wins',min:5,label:'Menang 5 ronde remi'},
  'skin-4':{stat:'cekiCatches',min:2,label:'Tangkap Ceki 2×'},
  'outfit-4':{stat:'questsDone',min:3,label:'Bantu warga 3×'},
@@ -167,6 +170,7 @@ const backMotifs=(()=>{
 })()
 export function motif(i=0){
  const n=Number.isInteger(i)&&i>=0&&i<items.skin.length?i:0
+ if(n===5)return 'url(/jawara.svg) center / 100% 100% no-repeat #102443'
  return backMotifs[n]
 }
 export const back=i=>'<i class="artBack" style="--motif:'+motif(i)+'"></i>'
@@ -174,14 +178,14 @@ export function sample(type,i){
  if(type==='skin')return back(i)
  if(type==='decor')return preview(i)
  if(houseStyles[type])return styleSwatch(type,i)
- return '<i class="garment" aria-hidden="true" style="background-position:'+i%4*100/3+'% '+Math.floor(i/4)*100+'%"></i>'
+ return '<i class="garment" aria-hidden="true" style="background: center / contain no-repeat url('+outfitIcon(i)+')"></i>'
 }
 export const tasks=[
- ['Bantu Warung',['Kopi','Teh','Susu','Matcha'],15],
+ ['Pesanan jajanan',['Pastel','Klepon','Kue lapis','Donat'],15],
  null,null,
  ['Tantangan Cimol',['♠','♥','♦','♣'],22],
  ['Pilah kain',['Merah','Biru','Mint'],18],
- ['Menara peti',['A','B','C','D'],20],
+ ['Menara balok',['A','B','C','D'],20],
  null,
  ['Barista Kafe',['Kopi','Teh','Susu','Matcha'],18]
 ]

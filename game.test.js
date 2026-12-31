@@ -61,7 +61,7 @@ test('Konservasi kartu dan urutan Seri selama 10 ronde bot',()=>{
  for(let r=1;r<=10;r++){
   for(let k=0;k<500&&s.phase!=='end';k++){bot(s);check(s);for(const p of s.players){if(s.phase!=='end')assert.ok(p.hand.length>1);if(p.groups.length)assert.ok(p.groups[0].run)}}
   assert.equal(s.phase,'end')
-  if(s.champ!=null)assert.ok(s.players[s.champ].score>=500)
+  assert.equal(s.champ!=null,s.players.some(p=>Math.abs(p.score)>=s.rules.targetScore))
   s=deal(s.players,2,r+1)
  }
 
@@ -78,13 +78,21 @@ test('Ceki wajib diumumkan sendiri sebelum giliran berganti',()=>{
 })
 test('Pemain setelah kursi aktif berikutnya tidak bisa menyela',()=>{
  for(const skip of [false,true]){
-  const s=fresh(3);s.phase='discard';s.j=4
-  s.players[0].hand=[6,9,10];s.players[1].bust=skip
-  Object.assign(s.players[2],{set:true,hand:[4,5,25],groups:[meld([14,15,16],9,false)]})
+  const s=fresh(3);s.phase='discard';s.pile=[3];s.j=rank(s.pile[0])
+  // Reserve the discard and the waiting hand before assigning the rest of the deck.
+  s.players[0].hand=[6,9,10,13,24,31,40,49]
+  Object.assign(s.players[2],{set:true,hand:[4,5,25],groups:[meld([18,19,20,21],s.j,false)]})
+  const used=new Set([...s.pile,...s.players[0].hand,...s.players[2].hand,...s.players[2].groups[0].ids])
+  s.deck=Array.from({length:52},(_,i)=>i).filter(c=>!used.has(c))
+  s.players[1].hand=s.deck.splice(0,7);s.players[1].bust=skip
+  check(s)
   step(s,0,'discard',6)
+  assert.equal(s.turn,skip?2:1)
+  assert.deepEqual(s.offer,skip?{from:0,to:2,card:6}:undefined)
   if(skip)step(s,2,'take',{card:6,picks:[]})
   assert.equal(s.winner,skip?2:undefined)
   assert.equal(s.players[0].fine,skip?100:0)
+  check(s)
  }
 })
 test('75 detik untuk seluruh giliran, bot menyelesaikan ambil, buang dan Ceki',async()=>{
@@ -242,7 +250,9 @@ test('Bot tidak boleh memakai kartu di atas sasaran sebagai bekal',()=>{
  // 8C as target requires 7C from above, not in the original hand.
  assert.equal(takePlan(p,10,[7,6]),undefined)
  assert.equal(takePlan(p,10,[7,6],[4,5]),undefined)
- assert.deepEqual(takePlan(p,10,[6,7]).hand,[12,18,26,37,7])
+ const q=takePlan(p,10,[6,7])
+ assert.deepEqual(q.hand,[12,18,26,37])
+ assert.deepEqual(q.groups[0].ids,[4,5,6,7])
  const s=fresh();s.j=10;s.pile=[9,7,6];s.players[0].hand=p.hand
  bot(s)
  assert.deepEqual(s.pile,[9,7])
@@ -262,7 +272,7 @@ test('Ceki tidak menunggu kartu yang semua salinannya terlihat',()=>{
  s.decks=2;assert.equal(waiting(p,s),true)
  s.pile.push(58);assert.equal(waiting(p,s),false)
 })
-test('Tutup dek membutuhkan Ceki dan memakai kartu yang diambil, penutup dibuka saat ronde selesai',()=>{
+test('Tutup dek membutuhkan Ceki dan boleh memakai ambilan dalam Seri, penutup dibuka saat ronde selesai',()=>{
  for(const set of [false,true]){
   const s=fresh();s.j=4;s.deck=[1,6]
   Object.assign(s.players[0],{set,hand:[4,5,25]})
@@ -278,6 +288,22 @@ test('Tutup dek membutuhkan Ceki dan memakai kartu yang diambil, penutup dibuka 
   assert.equal(view(s,1).closed,undefined)
   assert.equal(view(s,1).revealedCover,25)
   assert.equal(s.players[1].fine,0)
+ }
+})
+test('Lawan tutup: hitung Seri dan Tris di tangan tanpa menghitung kartu dua kali',()=>{
+ for(const [hand,plus,minus,left] of [
+  [[1,2,3,4,17,30,0],30,15,[0]],
+  [[1,2,3,4,17,5],30,0,[]],
+  [[4,17,30],0,15,[4,17,30]]
+ ]){
+  const s=fresh();s.j=6;s.deck=[18]
+  Object.assign(s.players[0],{set:true,hand:[7,9,26],groups:[meld([40,41,42],6,false)]})
+  s.players[1].hand=hand
+  step(s,0,'draw');step(s,0,'close',26)
+  const p=s.players[1]
+  assert.equal(s.winner,0)
+  assert.deepEqual([p.plus,p.minus,p.delta,p.score,p.hand],[plus,minus,plus-minus,plus-minus,left])
+  assert.deepEqual([...p.hand,...p.groups.flatMap(g=>g.ids)].sort(),[...hand].sort())
  }
 })
 test('Joker bernilai sesuai posisi dan boleh menutup setelah Seri. Target tunggal 500',()=>{
@@ -359,9 +385,24 @@ test('Joker yang dibuang terkunci meskipun bisa menutup tangan penerima Ceki',()
  assert.throws(()=>step(s,1,'take',5),/terkunci/)
  assert.equal(s.players[0].fine,0)
 })
-test('Tidak bisa tutup sambil membuang kartu baru sebagai penutup',()=>{
+test('Ambilan dek boleh menjadi penutup, buangan lawan tetap harus masuk kombinasi',()=>{
  const p={hand:[4,5,6],groups:[]}
- assert.equal(plan(p,9,[25],true,true),undefined)
+ assert.deepEqual(plan(p,9,[25],true,true).hand,[25])
+ assert.equal(plan(p,9,[25],true,false),undefined)
+})
+test('Q sekop Joker dari dek menutup Seri 567 keriting dan empat 10 dua dek',()=>{
+ const s=fresh(2,2);s.j=12;s.pile=[11];s.deck=[1,50]
+ const p=s.players[0]
+ p.hand=[4,5,6,22,35,74,48]
+ assert.ok(waiting(p,s))
+ p.set=true
+ step(s,0,'draw')
+ assert.equal(view(s,0).closeCard,50)
+ step(s,0,'close',50)
+ assert.equal(s.closed,50)
+ assert.equal(s.players[0].bonus,250)
+ assert.equal(s.players[0].score,285)
+ assert.deepEqual(s.players[0].groups.map(g=>g.ids.length).sort(),[3,4])
 })
 
 test('Tungguan tengah hanya dari dek dan tidak bocor lewat tampilan lawan',()=>{
@@ -970,4 +1011,126 @@ test('Proyeksi poin Kartumu mengenali Tris siap dengan Joker di tangan (7 7 Joke
  assert.equal(projTris.groups.length,2)
  assert.deepEqual(projTris.hand,[15])
  assert.equal(leftoverValue(projTris.hand[0],10,DEFAULT_RULES),5)
+})
+test('Empat As pembuka bisa dikeruk dengan dua As di tangan dan dua di sampah',()=>{
+ const r=normalizeRules({allowFourAcesOpen:true})
+ const s=deal([{name:'A'},{name:'B'}],1,1,r)
+ s.j=4;s.pile=[3,26,8,0]
+ const p=s.players[0],pair=[13,39]
+ p.hand=[...pair,9,10]
+ const extra=s.pile.slice(1)
+ for(const picks of [pair,null]){
+  assert.equal(takePlan(p,4,extra,picks),undefined)
+  assert.equal(takePlan(p,4,extra,picks,{...r,allowScoopBeforeRun:'none'}),undefined)
+  assert.equal(takePlan(p,4,[26,8],picks,r),undefined)
+  assert.equal(takePlan({...p,hand:[...pair,9]},4,[26,0],picks,r),undefined)
+  assert.deepEqual(takePlan(p,4,extra,picks,r).groups[0].ids,[13,39,26,0])
+ }
+ assert.equal(takePlan(p,4,extra,[13],r),undefined)
+ step(s,0,'take',{card:26,picks:pair})
+ assert.deepEqual(s.players[0].hand,[9,10,8])
+ assert.deepEqual(s.pile,[3])
+ assert.equal(s.phase,'discard')
+})
+test('Keruk AS mengikutkan AS keempat dari buntut',()=>{
+ const p={hand:[0,13,9,10],groups:[meld([1,2,3],13,false)]}
+ for(const picks of [[0,13],null]){
+  const q=takePlan(p,13,[26,8,39],picks)
+  assert.deepEqual(q.groups.at(-1).ids,[0,13,26,39])
+  assert.deepEqual(q.hand,[9,10,8])
+ }
+})
+test('Keruk Seri menyambung buntut acak tanpa memecah Tris',()=>{
+ const p={hand:[3,4,10,11],groups:[]}
+ for(const [tail,ids] of [
+  [[6,5],[2,3,4,5,6]],
+  [[6,5,18,31],[2,3,4]],
+  [[6,5,19,32],[2,3,4,5]],
+  [[6,18],[2,3,4]]
+ ]){
+  const q=takePlan(p,13,[2,...tail],[3,4])
+  assert.deepEqual(q.groups[0].ids,ids)
+  assert.deepEqual(q.hand,[10,11,...tail.filter(c=>!ids.includes(c))])
+ }
+})
+test('Keruk Seri menjaga Tris dari gabungan tangan dan buntut',()=>{
+ for(const picks of [[3,4],null]){
+  for(const [hand,tail] of [[[18,31],[6,5]],[[18],[5,6,31]]]){
+   const p={hand:[3,4,10,11,...hand],groups:[]}
+   const q=takePlan(p,13,[2,...tail],picks)
+   assert.deepEqual(q.groups[0].ids,[2,3,4])
+   assert.deepEqual(q.hand,[10,11,...hand,...tail])
+   assert.ok(manualOption(q,13,[5,18,31]))
+  }
+ }
+})
+test('Keruk bisa menyambung Seri jika tiga kartu senilai masih tersisa',()=>{
+ const p={hand:[3,4,18,31,44],groups:[]}
+ const q=takePlan(p,13,[2,5],[3,4])
+ assert.deepEqual(q.groups[0].ids,[2,3,4,5])
+ assert.deepEqual(q.hand,[18,31,44])
+})
+
+test('Keruk langsung menyambung Seri dan menyisakan Tris untuk dimainkan sendiri',()=>{
+ const s=fresh();s.j=13;s.pile=[12,2,5,6]
+ s.players[0].hand=[3,4,18,31,44,10,11]
+ step(s,0,'take',{card:2,picks:[3,4]})
+ const q=s.players[0]
+ assert.deepEqual(q.groups.map(g=>g.ids),[[2,3,4,5,6]])
+ assert.deepEqual(q.hand,[18,31,44,10,11])
+ assert.deepEqual(s.pile,[12])
+ assert.ok(manualOption(q,13,[18,31,44]))
+})
+test('Keruk menjaga Tris di kedua ujung Seri',()=>{
+ const p={hand:[4,5,15,28,19,32,11],groups:[]}
+ assert.deepEqual(takePlan(p,13,[3,2,6],[4,5]).groups[0].ids,[3,4,5])
+})
+
+test('Batas pertandingan mengikuti target dan total setelah ronde',()=>{
+ function end(scores,targetScore,allowNegativeScore=true){
+  const s=deal(scores.map((score,i)=>({name:'P'+i,score})),1,2,{targetScore,allowNegativeScore})
+  s.deck=[];s.phase='draw';s.turn=0
+  for(const p of s.players)p.hand=[]
+  s.players[0].fine=10
+  step(s,0,'draw')
+  assert.equal(s.phase,'end')
+  return s.champ
+ }
+ for(const t of [250,300,500,750,1000,1500,2000,3000,1235]){
+  assert.equal(end([10-t,0],t),1)
+  assert.equal(end([5-t,20,30],t),2)
+  assert.equal(end([15-t,t-5],t),undefined)
+  assert.equal(end([10-t,0],t,false),undefined)
+  assert.equal(end([0,t],t),1)
+  assert.equal(end([10-t,20,20],t),-1)
+ }
+})
+
+test('Hasil pertandingan memisahkan juara dari pemenang ronde dan mencantumkan semua yang kalah',async()=>{
+ const {matchResult}=await import('./public/table.js')
+ const s={rules:{targetScore:750},champ:1,winner:0,players:[
+  {name:'A',score:-750},{name:'B',score:180},{name:'C',score:-805},{name:'D',score:-745}
+ ]}
+ const html=matchResult(s,String)
+ assert.ok(html.includes('Menang — B (180)'))
+ assert.ok(html.includes('Kalah</b> — A (-750)'))
+ assert.ok(html.includes('A (-750), C (-805)'))
+ assert.ok(!html.includes('D (-745)'))
+ s.players[3].score=180
+ s.champ=-1
+ assert.ok(matchResult(s,String).includes('Seri — B (180), D (180)'))
+})
+
+test('Ceki Milo: 4 sekop dan Joker hanya bisa menerima 3 atau 5 sekop dari dek',()=>{
+ const s=fresh(),p=s.players[0]
+ s.j=2;s.pile=[];s.phase='ceki'
+ p.groups=[meld([18,19,20],2,false)]
+ p.hand=[42,1,14,51,49,12];p.set=true
+ for(const c of [41,43]){
+  assert.equal(plan(p,2,[c],true,false),undefined)
+  assert.ok(plan(p,2,[c],true,true))
+  assert.ok(view(s,0).waits.some(w=>w.card===rank(c)+"♠"&&!w.catchable))
+ }
+ p.hand=[42,43,14,51,49,12]
+ assert.ok(plan(p,2,[41],true,false))
 })

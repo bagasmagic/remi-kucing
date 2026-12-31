@@ -10,7 +10,7 @@ try{
  await page.goto('http://localhost:4173/')
  const tap=a=>page.tap('[data-a="'+a+'"]')
  const start=async()=>{for(const a of ['lobby','seat0'])await tap(a)}
- await start();await tap('offline')
+ await start();await tap('offline');await page.click('.postRules > summary')
  assert.equal(await page.inputValue('#decks'),'2')
  await page.selectOption('#size','5')
  assert.match(await page.innerText('#stock'),/68 kartu/)

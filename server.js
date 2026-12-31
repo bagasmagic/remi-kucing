@@ -1,3 +1,4 @@
+import {cleanLeague} from './public/rivals.js'
 ﻿import {networkInterfaces} from 'node:os'
 import http from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -61,6 +62,7 @@ const checkEndCountdown=(r,now)=>{
  }
  return false
 }
+const cleanTank=(decor,fish)=>decor.includes(5)&&Array.isArray(fish)?fish.filter(id=>Number.isInteger(id)&&id>=0&&id<5).slice(0,2):[]
 const cleanStyle=st=>({
  wall:Number.isInteger(st?.wall)&&st.wall>=0&&st.wall<=4?st.wall:0,
  floor:Number.isInteger(st?.floor)&&st.floor>=0&&st.floor<=4?st.floor:0,
@@ -94,8 +96,11 @@ function sanitizeProfile(raw,base){
   name:base.username,username:base.username,playerId:base.playerId,houseCode:base.houseCode,registered:true,
   accessory:[1,2,3].includes(raw?.accessory)?raw.accessory:0,avatar:[0,1,2,3,4,5,6,7].includes(raw?.avatar)?raw.avatar:0,
   outfit:Number.isInteger(raw?.outfit)&&raw.outfit>=0&&raw.outfit<=7?raw.outfit:0,
-  skin:[0,1,2,3,4].includes(raw?.skin)?raw.skin:0,
-  coins:num(raw?.coins,25),fruit:num(raw?.fruit,0),bag:[0,1,2].includes(raw?.bag)?raw.bag:0,bagItems,rounds:num(raw?.rounds,0),
+  metOyen:!!raw?.metOyen,league:cleanLeague(raw?.league), skin:[0,1,2,3,4,5].includes(raw?.skin)?raw.skin:0,
+  coins:num(raw?.coins,25),fruit:num(raw?.fruit,0),
+    fish: arr(raw?.fish).filter(i=>i>=0&&i<5).slice(0,12),
+    tank: cleanTank(decor,raw?.tank),
+    bag:[0,1,2].includes(raw?.bag)?raw.bag:0,bagItems,rounds:num(raw?.rounds,0),
   wins:num(raw?.wins,0),matchWins:num(raw?.matchWins,0),cekiCatches:num(raw?.cekiCatches,0),
   jokerCloses:num(raw?.jokerCloses,0),questsDone:num(raw?.questsDone,0),
   houseReward:!!raw?.houseReward,
@@ -218,7 +223,7 @@ function api(b){
   if(desired&&rooms.has(desired)){
    const existing=rooms.get(desired)
    if(existing.private&&existing.ownerId&&existing.ownerId===playerId){
-    r=existing;r.decor=decor;r.style=style
+    r=existing;r.tank=cleanTank(decor,b.tank);r.decor=decor;r.style=style
     if(!r.game){r.size=b.size;r.decks=b.decks;if(b.rules)r.rules=rules}
     const prev=r.members.find(x=>x.playerId&&x.playerId===playerId)
     if(prev){
@@ -231,7 +236,7 @@ function api(b){
   if(!r){
    let code=desired&&!rooms.has(desired)?desired:null
    while(!code||rooms.has(code))code=randomBytes(3).toString('hex').toUpperCase()
-   r={code,size:b.size,decks:b.decks,rules,private:!!b.private,ownerId:b.private?playerId:null,decor,style,members:[],players:null,v:0}
+   r={code,size:b.size,decks:b.decks,rules,private:!!b.private,ownerId:b.private?playerId:null,decor,tank:cleanTank(decor,b.tank),style,members:[],players:null,v:0}
    rooms.set(code,r)
   }
  }
@@ -256,6 +261,9 @@ function api(b){
  checkEndCountdown(r,now)
  const hostIdx=m.findIndex(x=>now-x.last<60000)
  if(!r.game&&r.private){
+  if(!m[i].seated&&(b.op==='poll'||b.op==='sit')&&[b.x,b.y,b.dir].every(Number.isFinite)){
+   m[i].x=Math.max(75,Math.min(725,b.x));m[i].y=Math.max(200,Math.min(520,b.y));m[i].dir=b.dir
+  }
   if(b.op==='sit'){
    if(!m[i].seated&&m.filter(x=>x.seated).length>=r.size)fail('Meja sudah penuh ('+r.size+'/'+r.size+')')
    m[i].seated=true;r.v++
@@ -272,13 +280,11 @@ function api(b){
    }
    r.v++
   }
-  if(!m[i].seated&&b.op==='poll'&&[b.x,b.y,b.dir].every(Number.isFinite)){
-   m[i].x=Math.max(75,Math.min(725,b.x));m[i].y=Math.max(200,Math.min(520,b.y));m[i].dir=b.dir
-  }
  }
  if(r.private&&b.op==='style'){
   if(i!==hostIdx)fail('Hanya tuan rumah yang mengatur rumah')
   r.style=cleanStyle(b.style)
+  if(Array.isArray(b.decor))r.tank=cleanTank(b.decor,b.tank)
   if(Array.isArray(b.decor))r.decor=[1,2,3,4,5].filter(k=>b.decor.includes(k))
   r.v++
  }
@@ -336,7 +342,7 @@ function api(b){
   checkEndCountdown(r,now)
  }
  const active=r.game?.phase==='end'?activeSeatedTokens(r,now):[]
- return {now:Date.now(),private:r.private,decor:r.private?r.decor:[],style:r.private?r.style:undefined,host:m.findIndex(x=>now-x.last<60000),ownerName:m[0]?.name,code:r.code,token,me:i,size:r.size,decks:r.decks,rules:normalizeRules(r.rules),v:r.v,inGame:!!r.game,seatedCount:m.filter(x=>x.seated).length,maxGuests:r.private?MAX_HOUSE_GUESTS:r.size,nextAt:r.game?.phase==='end'?(r.nextAt||0):0,readyCount:r.game?.phase==='end'?active.filter(t=>(r.ready||[]).includes(t)).length:0,readyTotal:r.game?.phase==='end'?active.length:0,iAmReady:r.game?.phase==='end'?(r.ready||[]).includes(token):false,members:m.map(x=>({name:x.name,accessory:x.accessory,avatar:x.avatar,outfit:x.outfit,x:x.x,y:x.y,dir:x.dir,seated:x.seated,emote:x.emote&&now-x.emote.at<5000?x.emote.text:''})),game:r.game&&gi>=0?view(r.game,gi):undefined,spectate:r.game&&gi<0?spectatorView(r.game):undefined}
+ return {now:Date.now(),private:r.private,tank:r.private?r.tank:[],decor:r.private?r.decor:[],style:r.private?r.style:undefined,host:m.findIndex(x=>now-x.last<60000),ownerName:m[0]?.name,code:r.code,token,me:i,size:r.size,decks:r.decks,rules:normalizeRules(r.rules),v:r.v,inGame:!!r.game,seatedCount:m.filter(x=>x.seated).length,maxGuests:r.private?MAX_HOUSE_GUESTS:r.size,nextAt:r.game?.phase==='end'?(r.nextAt||0):0,readyCount:r.game?.phase==='end'?active.filter(t=>(r.ready||[]).includes(t)).length:0,readyTotal:r.game?.phase==='end'?active.length:0,iAmReady:r.game?.phase==='end'?(r.ready||[]).includes(token):false,members:m.map(x=>({name:x.name,accessory:x.accessory,avatar:x.avatar,outfit:x.outfit,x:x.x,y:x.y,dir:x.dir,seated:x.seated,emote:x.emote&&now-x.emote.at<5000?x.emote.text:''})),game:r.game&&gi>=0?view(r.game,gi):undefined,spectate:r.game&&gi<0?spectatorView(r.game):undefined}
 }
 setInterval(()=>{
  for(const [code,r] of rooms){

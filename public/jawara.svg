@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 336" preserveAspectRatio="none">
+ <rect width="240" height="336" rx="16" fill="#ffedc5"/>
+ <rect x="7" y="7" width="226" height="322" rx="11" fill="#362039"/>
+ <defs>
+  <g id="nap">
+   <path fill="#f59b45" d="M20 27q0-9 9-9h34Q29 23 20 57z"/>
+   <path fill="#ffdf93" d="M208 20c0 9 5 13 12 13-7 1-12 6-12 16-1-10-5-15-13-16 8 0 12-4 13-13"/>
+   <g stroke="#362039" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Curled back and tucked hind leg -->
+    <path fill="#ef7933" d="M113 44C155 24 221 61 221 135C221 185 199 186 188 166Q179 150 143 150L88 122Z"/>
+    <path fill="#ffb343" stroke="none" d="M117 45C159 29 231 72 216 151Q198 105 143 119Z"/>
+    <path fill="#c74c23" stroke="none" d="M163 48q-14 35-21 33t5-38M186 63q-27 31-33 24t20-34M205 86q-34 18-36 11t27-25M217 118q-33 5-32-2t27-12"/>
+    <path fill="#ffac39" d="M177 111C217 137 181 161 143 153L115 144"/>
+    <path fill="#fff0ce" d="M138 132c-26-8-36 20-15 23q11 2 21-2"/>
+    <path fill="none" stroke-width="3" d="M127 154q-3-5 1-9"/>
+    <g transform="rotate(-12 88 107)">
+     <path fill="#ffae40" d="M36 91Q29 43 37 43Q41 41 68 65Q88 60 107 65Q132 42 138 43Q146 43 139 92C165 169 12 169 36 91Z"/>
+     <path fill="#fa7960" stroke="none" d="M43 56l15 14-14 10zm89 0-15 14 14 10z"/>
+     <path fill="#c75024" stroke="none" d="M66 68q12 35 12-2l-12 2M81 66q7 46 14 0M99 66q0 36 12 2zM35 97q24 8-1 10m1 5q24 0 5 10M140 97q-24 8 1 10m-1 5q-24 0-5 10"/>
+     <ellipse cx="88" cy="127" rx="30" ry="14" fill="#fff0ce" stroke="none"/>
+     <path fill="none" d="M53 100q9 11 18 0m34 0q9 11 18 0"/>
+     <path stroke="#ff7960" stroke-width="8" d="M55 112h7m52 0h7"/>
+     <path fill="#362039" stroke-width="3" d="M83 114h10l-5 5z"/>
+     <path fill="none" stroke-width="3.5" d="M79 122q5 5 9-3 4 8 9 3M45 115l-18-4m20 11-16 4m100-11 18-4m-20 11 16 4"/>
+    </g>
+   </g>
+   <path fill="#ffcb70" d="M77 22q-10 6-5 13t14 1a12 12 0 1 1-9-14M108 157q0 10 8 11-8 1-8 11-1-10-8-11 7-1 8-11"/>
+  </g>
+ </defs>
+ <use href="#nap"/>
+ <use href="#nap" transform="rotate(180 120 168)"/>
+</svg>
+
+

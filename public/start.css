@@ -27,7 +27,7 @@ body:has(#start:not([hidden])) #inviteBar{visibility:hidden}
 #start button:focus-visible{outline:4px solid white;outline-offset:5px}
 @media(max-height:520px){
  .startContent{gap:15px}
- .startContent>img,#splash img{width:min(70vw,36dvh * 4.5,390px)}
+ .startContent>img,#splash img{width:min(70vw,36dvh * 3.76,390px)}
  .startChoices{grid-template-columns:1fr 1fr;width:min(92vw,440px)}
  #start button{min-height:42px;font-size:16px;padding:5px 9px}
  #start:not([hidden]){padding:10px}
@@ -89,3 +89,366 @@ body:has(.villageCoach:not([data-step="3"])) .vClock{visibility:hidden}
  #coach.remiCoach .table .middle{translate:0 5dvh}
  #coach.remiCoach .coachNote{padding:8px 13px 10px}
 }
+/* Keep guidance aligned with the safe left edge, clear of the controls. */
+:root{--hint-left:max(12px,env(safe-area-inset-left))}
+#near,#near:hover,#near:active{left:var(--hint-left);transform:none;max-width:calc(100vw - 24px);white-space:normal;text-align:left}
+
+aside{left:var(--hint-left);translate:none;top:max(78px,13dvh);max-width:min(330px,90vw);text-align:left;pointer-events:none}
+#coach :is(.coachNote,.practiceQuest){left:var(--hint-left);transform:none;text-align:left}
+@media(min-width:980px){
+ #near{bottom:32px}
+ #coach{--panel:min(380px,33vw)}
+}
+@media(max-width:480px){
+ #near{font-size:13px;bottom:calc(80px + env(safe-area-inset-bottom));padding:8px 12px}
+}
+
+#floor .roomHint{position:absolute;z-index:4;bottom:64px;left:var(--hint-left);color:#fff6dd;background:#442d27f5;border:1px solid #ffe19a;min-height:38px;padding:7px 13px;font-size:14px}
+#floor .roomHint[hidden]{display:none}
+@media(max-width:480px){body>aside{top:116px}}
+
+/* Kampung: keep the map interactive between the controls. */
+.hud button:not(.vClock),.dock button[data-a]{box-shadow:0 2px #5b3625}
+.dock{translate:none;left:0;right:0;justify-content:center;bottom:max(16px,env(safe-area-inset-bottom))}
+.dock button{pointer-events:auto}
+.dock .ic{stroke-width:1.8;flex:none}
+.dock .play{transform:none}
+.dock .play:hover{transform:translateY(-1px)}
+.dock .play:active{transform:translateY(2px)}
+#near,#near:hover,#near:active{left:50%;transform:translateX(-50%);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 66px)}
+@media(min-width:900px) and (min-height:600px){
+ .hud .vClock,.hud .vClock:hover{top:100%;left:0;transform:none;margin-top:8px}
+ .dock{display:grid;grid-template-columns:92px 1fr 92px;grid-template-rows:repeat(4,clamp(58px,9dvh,74px)) 1fr 56px;gap:9px;inset:max(148px,24dvh) 2% max(22px,env(safe-area-inset-bottom));justify-items:center}
+ .dock button:is(.mission,.friends,.library,.tour){grid-column:1;display:flex;flex-direction:column;gap:2px;font-size:14px;width:84px;height:100%;border-radius:15px;padding:2px;justify-content:center}
+ .dock .play{grid-area:6/2;min-width:208px}
+ .dock .help{grid-area:6/1;justify-self:start}
+ .dock .speaker{grid-area:6/3;justify-self:end;width:44px;height:44px;min-height:44px;border-radius:50%;padding:0}
+ .dock .options,.dock .help span{display:none}
+ #near,#near:hover,#near:active{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 70px)}
+}
+@media(max-width:899px),(max-height:599px){
+ .dock{gap:clamp(4px,1.6vw,12px)}
+ .dock .help,.dock .speaker,.dock .round span,.dock .library span{display:none}
+ .dock button:is(.round,.library){width:44px;height:44px;min-height:44px;border-radius:14px;padding:0}
+ .dock .library{order:-1}
+ .dock .play{min-height:50px;font-size:15px;padding:6px clamp(7px,2vw,16px);gap:5px}
+ .dock .mission{position:fixed;left:var(--hint-left);top:calc(max(10px,env(safe-area-inset-top)) + 110px);font-size:13px;padding:4px 10px;min-height:44px}
+ .dock .mission svg{width:20px}
+}
+@media(orientation:portrait) and (max-width:700px){
+ /* Oyen occupies the left 264 × 332 px of the 1300 × 351 logo. */
+ .hud .brand{width:38px;height:51px}
+ .hud .brand img{
+  height:100%;object-fit:cover;object-position:left center;
+  clip-path:polygon(0 0,100% 0,100% 56%,96% 62%,91% 68%,96% 75%,97% 82%,94% 88%,87% 93%,79% 95%,0 95%)
+ }
+}
+@media(max-width:355px){
+ .dock .play svg{display:block;width:19px}
+ .dock .play{font-size:14px;padding:4px 6px}
+ .hud .brand{max-width:30vw}
+ .hud .profileBar{gap:4px}
+ .hud .playerTab span{display:none}
+}
+@media(max-height:490px){
+ .dock{bottom:max(9px,env(safe-area-inset-bottom))}
+ .dock .mission{top:68px}
+ #near,#near:hover,#near:active{bottom:calc(max(9px,env(safe-area-inset-bottom)) + 60px)}
+}
+.table.ceki.playing .actions button:enabled[data-a=manual]{background:#216859;color:#fff7da}
+.table.ceki.playing .actions button:enabled[data-a=discard]{background:#ac442a;color:#fff7da}
+.table.ceki.playing .actions button:enabled[data-a=ceki]{background:#ffe08b;color:#492718}
+.table.ceki.playing .actions .ti{width:1.5em;height:1.5em;flex:none}
+@media(min-width:900px) and (min-height:600px){
+ .table.ceki.playing .actions{gap:14px}
+ .table.ceki.playing .actions button{border-radius:14px;font-size:17px}
+}
+@media(max-width:899px){
+ .hud .vClock,.hud .vClock:hover{left:0;top:60px;transform:none;font-size:13px;min-height:39px;padding:5px 10px}
+ .dock .mission{top:calc(max(14px,env(safe-area-inset-top)) + 110px)}
+}
+@media(max-height:490px) and (max-width:899px){
+ .hud .vClock,.hud .vClock:hover{top:55px}
+ .dock .mission{top:108px}
+}
+@media(max-width:380px){
+ .hud .playerTab span{display:none}
+}
+
+/* Shared room controls. The canvas uses the space between both bars. */
+#inside,#inside:has(.privateTools){
+ grid-template-rows:auto minmax(0,1fr) auto;
+ padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ gap:12px
+}
+#inside .roomTop{
+ display:grid;grid-template-columns:auto 1fr auto auto;
+ grid-template-areas:"clock title nav stock";
+ width:min(100%,1120px);padding:0;gap:10px
+}
+#inside #floor .roomExit{
+ position:absolute;z-index:4;left:50%;translate:-50% 0;bottom:5px;
+ width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;
+ background:#fff1ce;color:#47281b;box-shadow:0 2px #5b3625
+}
+#floor .roomExit:not([hidden]){display:grid;place-items:center}
+#floor .roomExit[hidden]{display:none}
+#inside .roomTop .vClock{grid-area:clock;position:static;border-radius:12px}
+.roomNav,.roomStock{display:flex;align-items:center;gap:8px}
+.roomNav{grid-area:nav;justify-content:end}
+.roomStock{grid-area:stock;justify-content:end}
+#inside #roomTitle{grid-area:title;text-align:center;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+#inside :is(.roomTop,#roomTools) button{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ padding:7px 14px;min-height:44px;box-shadow:0 2px #5b3625
+}
+#inside .roomNav button{width:44px;padding:0}
+#inside .roomTop .icon{padding:0}
+#inside .roomTop button:active,#inside #roomTools button:active{transform:translateY(2px);box-shadow:none}
+#inside #roomTools{padding:0;gap:10px;width:min(100%,1040px)}
+#inside #roomTools:not(.privateTools) button{min-height:48px;min-width:152px;font-size:16px}
+#inside #roomTools .ic{stroke-width:1.8;flex:none}
+#inside #floor{height:100%;width:auto;max-width:100%;aspect-ratio:800/570;min-height:0;overflow:hidden}
+#inside #floor canvas{position:absolute;top:0;translate:none;height:100%;width:auto;aspect-ratio:800/570}
+#inside #floor .roomHint{bottom:10px;left:50%;translate:-50% 0;max-width:95%;white-space:normal}
+#inside .privateTools .capacity{color:#ffe5ac}
+@media(max-width:960px){
+ #inside .roomTop{gap:6px}
+ #inside .roomTop button:not(.icon),#inside #roomTools.privateTools button{padding:5px 8px;font-size:14px}
+ #inside #roomTools.privateTools{gap:6px}
+
+}
+@media(max-width:760px) and (min-height:501px),(max-width:559px){
+ #inside,#inside:has(.privateTools){padding-inline:0;gap:9px;padding-top:max(7px,env(safe-area-inset-top));padding-bottom:max(11px,env(safe-area-inset-bottom))}
+ #inside .roomTop{grid-template-columns:1fr auto;grid-template-areas:"title nav" "clock stock";padding-inline:9px;gap:6px}
+ #inside .roomTop #roomTitle{text-align:left;padding-left:5px;font-size:clamp(15px,4.5vw,20px);white-space:normal;overflow-wrap:anywhere}
+ #inside .roomTop .vClock{justify-self:start;white-space:nowrap}
+ #inside .roomTop .roomStock{gap:7px}
+ #inside #floor{border:0;border-radius:0;background:#51352b}
+}
+@media(max-height:500px) and (min-width:560px){
+ #inside,#inside:has(.privateTools){padding-block:4px 7px;gap:5px}
+ #inside .roomTop button,#inside #roomTools button,#inside #roomTools:not(.privateTools) button{min-height:38px;font-size:13px;padding:4px 9px}
+ #inside .roomTop #roomTitle{font-size:clamp(14px,2.4vw,16px)}
+ #inside .roomNav,#inside .roomStock{gap:4px}
+ #inside .roomTop .icon{width:38px;height:38px}
+
+}
+
+/* The manual popover keeps pickups visible above fishing and mission dialogs. */
+.rewardFlight{position:fixed;inset:0;margin:0;width:100%;height:100%;background:none;border:0;padding:0;pointer-events:none;overflow:hidden;z-index:200}
+.rewardFlight::backdrop{background:none;pointer-events:none}
+.rewardFlight>div{position:absolute;translate:-50% -50%;display:flex;align-items:center;justify-content:center}
+.rewardItem{width:44px;height:44px;filter:drop-shadow(0 2px 2px #341e2170)}
+.rewardItem .coinIc{width:32px;height:32px}
+.rewardItem .catnip{width:44px;height:44px}
+.rewardAmount,.rewardReceiver{background:#432b25;color:#fff3cb;border:1px solid #ffc968;border-radius:14px;gap:4px;padding:4px 10px;font:800 15px Nunito,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rewardReceiver{background:#fff1d2;color:#432b25;border:2px solid #553729;min-height:40px}
+.rewardAmount{opacity:0;min-height:34px}
+.rewardAmount .catnip{width:24px;height:24px}
+.rewardAmount svg:not(.coinIc){max-width:32px;max-height:22px}
+
+/* House controls share the same actions and tab order on both layouts. */
+.roomSocial,.roomPlay{display:contents}
+.roomSocial strong,.roomPlay strong,.shortLabel{display:none}
+.seatAction{display:contents}
+#roomTools .capacity{order:-1;display:flex;align-items:center;justify-content:center;gap:6px}
+#inside #roomTools.privateTools [data-a=copy]{letter-spacing:1px}
+#inside #roomTools.privateTools button:disabled{opacity:1;background:#d7c2a4;color:#685440;box-shadow:none}
+@media(min-width:961px) and (min-height:540px){
+ #inside,#inside:has(.privateTools){
+  --rail:clamp(154px,14vw,202px);
+  grid-template-columns:var(--rail) minmax(0,calc((100dvh - 84px)*1.4035)) var(--rail);
+  grid-template-rows:auto minmax(0,1fr);justify-content:center;column-gap:clamp(12px,1.6vw,32px)
+ }
+ #inside .roomTop{grid-column:1/-1;width:100%;grid-template-columns:1fr auto auto;grid-template-areas:"clock nav stock";position:relative}
+ #inside .roomTop .vClock{justify-self:start}
+ #inside .roomTop #roomTitle{position:absolute;left:50%;translate:-50% 0;max-width:40%;grid-area:auto}
+ #inside #floor{grid-area:2/2;width:100%;height:auto;max-height:100%}
+ #inside #floor canvas{width:100%;height:auto;left:50%;top:50%;translate:-50% -50%}
+ #inside #roomTools{display:contents}
+ #inside #roomTools :is(.roomSocial,.roomPlay){
+  display:grid;gap:11px;width:100%;padding:14px 11px 16px;
+  background:linear-gradient(#72432d,#512e22);border:3px solid #402219;border-radius:22px;
+  box-shadow:inset 0 2px #ab7150,0 4px #381e18,0 10px 18px #39170d55
+ }
+ .roomSocial{grid-area:2/1}
+ .roomPlay{grid-area:2/3}
+ #inside #roomTools :is(.roomSocial strong,.roomPlay strong,.capacity){
+  display:flex;align-items:center;justify-content:center;gap:7px;color:#ffe4ac;
+  font:900 clamp(14px,1.1vw,18px) Nunito,sans-serif;padding-bottom:3px
+ }
+ #inside #roomTools.privateTools button,#inside #roomTools:not(.privateTools) button{
+  width:100%;min-width:0;min-height:52px;padding:7px 4px;font-size:clamp(14px,1vw,17px);
+  white-space:normal;border-radius:15px;box-shadow:0 3px #371f19
+ }
+ #inside #roomTools.privateTools [data-a=copy]{background:#43261d;color:#ffdf97;border:2px dashed #daac71;box-shadow:none;min-height:42px}
+ #inside #roomTools.privateTools [data-a=begin]:disabled{background:#c8ad90;color:#543f30;box-shadow:none}
+}
+
+/* Compact room navigation */
+@media(max-width:960px),(max-height:539px){
+ #inside,#inside:has(.privateTools){padding-inline:0;padding-bottom:0}
+ #inside .roomTop{padding-inline:max(9px,env(safe-area-inset-left)) max(9px,env(safe-area-inset-right))}
+ #inside #roomTools,#inside #roomTools.privateTools{
+  display:flex;flex-wrap:nowrap;align-items:stretch;gap:0;width:100%;
+  background:#fff2d6;color:#583323;border-top:2px solid #59331f;
+  padding:6px max(4px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));
+  box-shadow:0 -4px 14px #35170d33
+ }
+ #inside #roomTools.privateTools :is([data-a=copy],.capacity .ic,.capacity span,[data-a=begin]:disabled){display:none}
+ #inside #roomTools.privateTools button,#inside #roomTools:not(.privateTools) button,#inside #roomTools .seatAction{
+  flex:1 1 0;max-width:150px;min-width:0;min-height:58px;background:none;color:inherit;
+  border:0;box-shadow:none;padding:2px 0;gap:3px;flex-direction:column;
+  font:800 clamp(11px,3vw,13px)/1.1 Nunito,sans-serif;white-space:normal;text-align:center
+ }
+ #inside #roomTools button .ic{width:24px;height:24px}
+ #inside #roomTools button.primary .ic,#inside #roomTools button:active .ic{
+  box-sizing:content-box;background:#ffc354;border-radius:24px;padding:3px clamp(7px,3vw,15px);margin:-3px 0
+ }
+ #inside #roomTools .seatAction{display:flex;position:relative;padding:0;order:1}
+ #inside #roomTools .seatAction button{width:100%}
+ #inside #roomTools .wideLabel{display:none}
+ #inside #roomTools .shortLabel{display:inline}
+ #inside #roomTools .seatAction .capacity{
+  display:block;position:absolute;z-index:1;left:calc(50% + 7px);top:0;background:#59331f;color:#fff4d4;
+  border-radius:10px;padding:2px 4px;font:900 10px/1.1 Nunito,sans-serif;pointer-events:none
+ }
+ #inside #roomTools :is([data-a=homeItems],[data-a=cards],[data-a=tableConfig],[data-a=begin],[data-a=friends]:not(.privateTools *)){order:2}
+ #inside #roomTools.privateTools [data-a=homeItems]{order:3}
+ #inside #roomTools.privateTools [data-a=begin]{order:1}
+ #inside #roomTools.privateTools button:disabled{background:transparent;color:#866b58}
+}
+@media(max-height:500px) and (min-width:560px){
+ #inside #roomTools,#inside #roomTools.privateTools{padding-block:2px max(2px,env(safe-area-inset-bottom))}
+ #inside #roomTools.privateTools button,#inside #roomTools:not(.privateTools) button,#inside #roomTools .seatAction{min-height:46px;font-size:11px}
+ #inside #roomTools button .ic{width:20px;height:20px}
+}
+
+/* Pos Ronda */
+dialog[data-kind=post] .option{display:grid;grid-template-columns:42px 1fr 20px;align-items:center;padding:10px 14px;text-align:left}
+dialog[data-kind=post] .option>:first-child{justify-self:center}
+dialog .postLinks{margin-top:12px;display:flex;justify-content:space-between}
+dialog .postLinks button:not(.x){display:flex;align-items:center;gap:5px;background:none;box-shadow:none;border:0;padding:4px;font-size:14px}
+dialog .postRules{margin:14px 0;background:#f5e4be;border-radius:14px;padding:0 12px}
+dialog .postRules summary{cursor:pointer;padding:14px 0;font-weight:900}
+dialog .postRules[open]{padding-bottom:12px}
+dialog .postRules .locked,dialog label[hidden]{display:none}
+
+/* Conversation */
+dialog[data-kind=conversation]{
+ width:min(94vw,432px);padding:0;overflow:hidden;max-height:92dvh;
+ background:#fff6e2;border:3px solid #503024;color:#42291f
+}
+dialog[data-kind=conversation][open]{display:flex;flex-direction:column}
+dialog[data-kind=conversation] h2{margin:0;padding:18px 52px 16px 20px;background:#583426;color:#fff2cd;font-size:21px;line-height:1.1}
+dialog[data-kind=conversation] .x{position:absolute;top:8px;right:10px;background:#ffe6b1;width:38px;height:38px;min-height:38px}
+dialog .thread{overflow:auto;padding:18px 14px;display:flex;flex-direction:column;gap:12px;background:radial-gradient(#d4b67a44 1.2px,transparent 1.5px) 0 0/14px 14px,#f6e7c8;min-height:0}
+dialog .thread:empty{display:none}
+dialog .bubbleRow{display:flex;align-items:flex-end;gap:8px;max-width:92%}
+dialog .bubbleRow.mine{align-self:flex-end;flex-direction:row-reverse}
+dialog .bubbleRow .face{width:37px;height:37px;flex:none;box-shadow:0 0 0 2px #fff4ce}
+dialog .speech{background:#fffdf5;padding:9px 13px 11px;line-height:1.38;font-size:15px;font-weight:700;text-align:left;border-radius:17px 17px 17px 4px;box-shadow:0 2px #71390824;overflow-wrap:anywhere}
+dialog .mine .speech{background:#206455;color:#fffdf3;border-radius:17px 17px 4px 17px}
+dialog .speaker{display:block;font-size:12px;font-weight:900;color:#99471b;margin-bottom:2px}
+dialog .mine .speaker{color:#bbefcf}
+dialog .questSlip,dialog .away{padding:10px 14px;text-align:center;background:#ffe3a6;font-size:13px;line-height:1.4}
+dialog .questSlip small{display:block;margin-top:4px}
+dialog .answers{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;padding:13px;overflow:auto;flex-shrink:0;max-height:40dvh}
+dialog .answers button:not(.x){border-radius:22px 22px 5px 22px;font-size:14px;min-height:44px;padding:8px 14px;box-shadow:none;border:1.5px solid #926038;color:#5d351e;background:#fffdf3}
+dialog .chatMenu{width:100%;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:5px;border-top:1px solid #92603844;padding-top:6px}
+dialog .chatMenu button:not(.x){background:transparent;border:0;border-radius:10px;color:#206455;padding:6px 10px}
+dialog .chatMenu button:not(.x):hover{background:#20645515}
+dialog .answers button.primary:not(.x){background:#ffc051;border-color:#9b5616;color:#48250c}
+@media(prefers-reduced-motion:no-preference){
+ .thread .bubbleRow:last-child{animation:messageIn .24s ease-out both}
+ .thread .mine:nth-child(3)+.bubbleRow{animation-delay:.32s}
+ @keyframes messageIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+}
+@media(max-height:500px){
+ dialog[data-kind=conversation][open]{width:min(94vw,650px);display:grid;grid-template-columns:1.65fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;height:94dvh}
+ dialog[data-kind=conversation] h2{grid-column:1/-1}
+ dialog .thread{grid-area:2/1}
+ dialog .answers{grid-area:2/2/4/3;max-height:none;align-content:start}
+ dialog .questSlip{grid-area:3/1}
+}
+dialog .merch button.deckZoom:not(.x){padding:0;border:0;box-shadow:none;background:none;cursor:zoom-in}
+dialog .deckPortrait{display:grid;place-items:center;padding:14px 0 22px}
+dialog .deckPortrait .artBack{width:min(58vw,37dvh,220px)}
+@media(max-width:360px){
+ dialog .answers button:not(.x){font-size:13px;padding:7px 10px}
+ dialog .speech{font-size:14px}
+}
+@media(max-height:500px){
+ dialog .thread:empty+.away{grid-area:2/1}
+ dialog .thread{padding:10px}
+}
+
+/* Pos Ronda and invitations */
+dialog .postBack:not(.x),dialog .cancelInvites:not(.x){
+ display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;
+ padding:4px 0;border:0;background:transparent;color:#754321;box-shadow:none;font-size:14px
+}
+dialog .postBack .ic{transform:rotate(180deg)}
+dialog[data-kind=post] .postLinks{gap:6px;flex-wrap:wrap}
+dialog[data-kind=post] .postLinks button:not(.x){font-size:clamp(12px,3.6vw,14px);padding-inline:0}
+dialog[data-kind=roster][open]{
+ display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;
+ width:min(94vw,400px);height:min(88dvh,640px);overflow:hidden;
+ padding:20px 0 12px;grid-template-columns:minmax(0,1fr)
+}
+dialog[data-kind=roster] h2{margin:0 60px 0 18px}
+dialog[data-kind=roster] .postBack{justify-self:start;margin-left:16px}
+dialog .rosterList{overflow-y:auto;overscroll-behavior:contain;padding:4px 12px;background:#f0dfbf}
+dialog .rosterList button.duelRow{
+ display:grid;grid-template-columns:34px minmax(0,1fr) auto 24px;
+ align-items:center;gap:8px;padding:7px 9px;box-shadow:none;
+ min-width:0;white-space:normal;line-height:1.2;font-size:15px
+}
+dialog .duelRow img{width:34px;height:34px}
+dialog .duelRow .residentName{overflow-wrap:anywhere}
+dialog .rosterList .duelRow small{font-size:12px;max-width:none;color:#236652;font-weight:800;white-space:normal}
+dialog .rosterList .duelRow.later small{color:#735336}
+dialog .rosterMark{display:grid;place-items:center;border-radius:50%;background:#f5dfb9;font-size:18px;height:24px}
+dialog .picked .rosterMark{color:white;background:#216451}
+dialog .duelFoot{position:static;display:grid;box-shadow:none;padding:8px 14px 3px;background:transparent}
+dialog .duelFoot button.primary:disabled{opacity:1;background:#ead8b6;color:#72533a;box-shadow:none}
+dialog .duelFoot .cancelInvites{min-height:38px;padding:0}
+dialog[data-kind=records] .duelFace div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:360px){
+ dialog .rosterList button.duelRow{grid-template-columns:32px minmax(0,1fr) 24px;gap:2px 10px}
+ dialog .duelRow img{grid-row:1/3}
+ dialog .rosterList .duelRow small{grid-area:2/2;text-align:left}
+ dialog .rosterMark{grid-area:1/3/3/4}
+}
+@media(max-height:500px){
+ dialog[data-kind=roster][open]{height:96dvh;padding-block:5px 8px;grid-template-rows:auto minmax(0,1fr) auto}
+ dialog[data-kind=roster] .x{top:4px}
+ dialog[data-kind=roster] h2{grid-area:1/1;justify-self:center;align-self:center;margin:0;font-size:17px}
+ dialog[data-kind=roster] .postBack{grid-area:1/1;margin-left:8px;font-size:12px}
+ dialog .duelFoot{grid-auto-flow:column;gap:6px}
+}
+
+/* Menu kampung */
+dialog .menuTabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;margin:14px 0}
+dialog .menuTabs button:not(.x){width:100%;min-width:0;min-height:44px;padding:6px 2px;margin:0;font-size:14px}
+dialog .accountInfo{margin-top:16px;padding:12px;background:#fff8e6;border-radius:14px}
+dialog .accountInfo summary,dialog .diary summary{cursor:pointer;font-weight:700}
+dialog[data-kind=records] h3{font-size:17px;margin:14px 0 4px}
+dialog[data-kind=records] summary small{margin-left:auto;white-space:nowrap}
+dialog[data-kind=records] summary b{margin-right:auto;overflow-wrap:anywhere}
+dialog .missionRows{list-style:none;text-align:left;padding:0;margin:10px 0}
+dialog .missionRows li{display:flex;align-items:center;gap:10px;padding:10px 3px;line-height:1.35;font-size:14px}
+dialog .missionRows li+li{border-top:1px solid #e3ceac}
+dialog .missionRows li>span{font-weight:900;font-size:18px;color:#39704b}
+dialog .missionRows small{display:block;margin-top:3px}
+dialog .diary strong{grid-area:1/2/3/3;font-size:13px}
+dialog .diary details{grid-column:1/-1;font-size:13px;line-height:1.55}
+dialog .diary summary{padding:5px 0}
+dialog .diary>div{grid-template-columns:minmax(0,1fr) auto}
+dialog .diary button{min-height:44px}
+dialog .missionRows .taskMark{display:grid;place-items:center;width:16px;height:16px;border:1.5px solid #977a56;border-radius:50%;flex:none;font-size:13px}
+dialog .missionRows .taskMark:not(:empty){background:#39704b;color:white;border-color:#39704b}
+dialog .scheduleTime,dialog .recordTotal{display:block}
+dialog[data-kind=journal] .postBack+.scheduleTime{float:right;line-height:44px}
+dialog[data-kind=journal] .menuTabs{clear:both}

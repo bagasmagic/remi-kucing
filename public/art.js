@@ -1,14 +1,18 @@
-await document.fonts.load('900 24px Nunito').catch(()=>{})
-async function load(src){
+import {textureTile} from './materials.js'
+if(typeof document!=='undefined'&&document.fonts)document.fonts.load('900 24px Nunito').catch(()=>{})
+function lazyImg(src){
+ if(typeof Image==='undefined')return null
  const img=new Image()
+ img.decoding='async'
  img.src=src
- await img.decode()
  return img
 }
-export const [props,atlas,rug]=await Promise.all(['props.webp','terrain.webp','rug.webp'].map(load))
+let _props=null
 export function paint(g,i,x,y,w,h){
- const a=props.width/3,b=props.height/3
- g.drawImage(props,i%3*a+3,Math.floor(i/3)*b+3,a-6,b-6,x,y,w,h)
+ if(!_props)_props=lazyImg('props.webp')
+ if(!_props?.naturalWidth)return
+ const a=_props.width/3,b=_props.height/3
+ g.drawImage(_props,i%3*a+3,Math.floor(i/3)*b+3,a-6,b-6,x,y,w,h)
 }
 const INK='#493638',TAU=Math.PI*2
 
@@ -148,6 +152,8 @@ export const tiles=[
   }
  })
 ]
+textureTile(tiles[1],'soil')
+textureTile(tiles[2],'wood')
 document.documentElement.style.setProperty('--plank','url('+tiles[2].toDataURL()+')')
 export function propIcon(i){
  return '<i class="propIcon" style="background-position:'+i%3*50+'% '+Math.floor(i/3)*50+'%"></i>'
@@ -459,45 +465,18 @@ export function drawFlowerBush(g,x,y,w,h,variant=0){
  }
  g.restore()
 }
-
-export function drawOrange(g,x,y,r=10){
- g.save()
- g.translate(x,y)
- g.lineJoin=g.lineCap='round'
- // Main round fruit
- g.beginPath()
- g.ellipse(0,0,r,r*.94,0,0,TAU)
- g.fillStyle='#f79432'
- g.fill()
- // Cel shadow crescent
- g.save()
- g.clip()
- g.beginPath()
- g.ellipse(r*.34,r*.3,r*.92,r*.88,0,0,TAU)
- g.fillStyle='#dd7020'
- g.fill()
- g.restore()
- // Highlight
- g.beginPath()
- g.ellipse(-r*.34,-r*.3,r*.28,r*.18,-.5,0,TAU)
- g.fillStyle='#ffd68a'
- g.fill()
- // Crisp outline
- g.beginPath()
- g.ellipse(0,0,r,r*.94,0,0,TAU)
- g.lineWidth=Math.max(1.4,r*.2)
- g.strokeStyle=INK
- g.stroke()
- // Tiny stem & leaf
- g.beginPath()
- g.moveTo(0,-r*.9)
- g.quadraticCurveTo(r*.2,-r*1.25,r*.55,-r*1.12)
- g.quadraticCurveTo(r*.35,-r*.78,0,-r*.9)
- g.closePath()
- g.fillStyle='#6ca656'
- g.fill()
- g.lineWidth=Math.max(1.1,r*.15)
- g.strokeStyle=INK
- g.stroke()
- g.restore()
+// Four stable variants, composited into the terrain once per map.
+const grain=Array.from({length:4},(_,i)=>tileCanvas(192,(g,w)=>{
+ const random=mkRng(98765+i*53)
+ for(let j=0;j<300;j++){
+  const x=w*random(),y=w*random()
+  g.fillStyle=j%3?'#5e422421':'#fffac84a'
+  g.fillRect(x,y,1+random()*2,.65+random())
+  if(j%9===0)g.fillRect(x+3,y-1,1,1)
+ }
+}))
+export function scatterGrain(g){
+ const random=mkRng(5903)
+ for(let y=-950;y<950;y+=192)for(let x=-1450;x<1450;x+=192)
+  g.drawImage(grain[Math.floor(random()*4)],x,y)
 }

@@ -1,3 +1,5 @@
+import {contact} from './lighting.js'
+import {drawFish} from './fishing.js'
 import {homeSticker} from './stickers.js'
 const ink='#4a302a',ivory='#fff4cf',gold='#ffca5f'
 export function brushes(g){
@@ -7,6 +9,34 @@ export function brushes(g){
  const poly=(a,f,s=ink,w=2)=>{g.beginPath();for(let i=0;i<a.length;i+=2)g.lineTo(a[i],a[i+1]);if(f)g.closePath();draw(f,s,w)}
  const line=(a,s=ink,w=2)=>poly(a,null,s,w)
  return {g,rect,oval,poly,line,ink,ivory,gold}
+}
+// The same pattern is viewed in perspective in the room and flat during play.
+export function houseRug(g,color,overhead=false){
+ const {poly}=brushes(g)
+ const px=overhead?u=>u:project
+ g.save()
+ let width=227,height=209
+ if(overhead){
+  const scale=Math.min(g.canvas.width/width,g.canvas.height/height)
+  width=g.canvas.width/scale
+  height=g.canvas.height/scale
+  g.scale(scale,scale)
+  g.translate(-230,-247)
+ }
+ const frame=(d,fill,stroke,w)=>{
+  const l=230+d,r=230+width-d,a=247+d,b=247+height-d
+  poly([px(l,a),a,px(r,a),a,px(r,b),b,px(l,b),b,px(l,a),a],fill,stroke,w)
+ }
+ frame(0,color,ink,2.4)
+ frame(7,null,ivory,2);frame(15,null,ivory,1)
+ const count=Math.floor((width-20)/16)
+ for(const y of [258,236+height])for(let i=0;i<count;i++){
+  const x=px(230+width/2+(i-(count-1)/2)*16,y)
+  poly([x-5,y,x,y-3,x+5,y,x,y+3],ivory,null)
+ }
+ const y=overhead?247+height/2:352,x=overhead?230+width/2:px(344,y),w=overhead?79:97
+ poly([x-w,y,x,y-72,x+w,y,x,y+72,x-w,y],null,'#fff4d070',3)
+ g.restore()
 }
 // Reuse the room drawing at high resolution, including its projected base.
 const previews=new Map()
@@ -50,7 +80,11 @@ export function stickerDraw(g,key,x,y,w,h,pad,fn){
  return true
 }
 const stickerCache=new Map()
-export function furnish(k,{g,rect,line,poly,oval,ink,ivory,gold,tv=false,feedUntil=0}){
+export function furnish(k,{g,rect,line,poly,oval,ink,ivory,gold,tv=false,feedUntil=0,fish=[]}){
+ if(footprints[k]){
+  const [l,r,,y]=footprints[k],x=project((l+r)/2,y),w=project(r,y)-project(l,y)
+  contact(g,x+14,y+3,w*.77,14,.65)
+ }
  if(k===2&&homeSticker(g,4,99,88,116,164))return
  if(k===4&&homeSticker(g,3,490,275,218,148))return
  const P=(u,v,z=0)=>[project(u,v),v-z]
@@ -207,10 +241,10 @@ export function furnish(k,{g,rect,line,poly,oval,ink,ivory,gold,tv=false,feedUnt
  }else{
   const sw=Math.round(w)
   stickerDraw(g,'aquaStand:'+sw,x-4,b-54,sw+8,60,3.5,b2=>drawStand(b2,5,sw))
-  aquarium(mid,base,{rect,oval,poly,line,ink,ivory,feedUntil})
+  aquarium(mid,base,{g,rect,oval,poly,line,ink,ivory,feedUntil,fish})
  }
 }
-export function aquarium(mid,base,{rect,oval,poly,line,ink,ivory,feedUntil=0}){
+export function aquarium(mid,base,{g,rect,oval,poly,line,ink,ivory,feedUntil=0,fish=[]}){
   const remaining=Math.max(0,feedUntil-performance.now()),feeding=Math.sin(Math.PI*remaining/4100)
   rect(mid-46,base-78,92,78,'#6ec4c7',6,ink,2.8)
   rect(mid-46,base-78,92,10,'#4f7668',4,ink,2.5)
@@ -220,12 +254,12 @@ export function aquarium(mid,base,{rect,oval,poly,line,ink,ivory,feedUntil=0}){
   for(let j=0;j<6;j++)oval(mid-35+j*14,base-13,7,4,j%2?'#d9b179':'#edd191',ink,1.2)
   for(let j=0;j<4;j++)oval(mid-34+j*5,base-25,4,11+j*3,'#5fa368',ink,1.2)
   if(remaining>1350)for(let j=0;j<4;j++)oval(mid-11+j*7,base-65+(4100-remaining)/120+j,1.6,1.6,gold,ink,.6)
-  for(const [dx,z] of [[-10,53],[17,31]]){
+  for(const [i,id] of fish.slice(0,2).entries()){
+   const [dx,z]=i?[17,31]:[-15,51]
    const phase=performance.now()/(dx<0?1390:1760)+dx,d=Math.sign(Math.cos(phase))||1
    const u=mid+26*Math.sin(phase)*(1-feeding)+dx*feeding,v=base-z+3*Math.sin(phase*3)-(52-z)*feeding
-   poly([u-7*d,v,u-17*d,v-7,u-17*d,v+7],'#ff943f',ink,1.2)
-   oval(u,v,11,6,'#ffa441',ink,1.5);line([u-4,v-5,u-3,v,u-4,v+5],ivory,2.6);oval(u+5*d,v,1.5,1.5,ink,null)
-   oval(u+13*d,v-7,2,2,null,ivory,1)
+   drawFish(g,id,u,v,31,d)
+   oval(u+16*d,v-7,2,2,null,ivory,1)
   }
   line([mid+38,base-60,mid+38,base-18],'#e8fff2',2)
 }

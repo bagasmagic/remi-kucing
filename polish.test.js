@@ -58,9 +58,10 @@ test('Service Worker menyimpan semua aset runtime di public',()=>{
  const match=sw.match(/addAll\(\[([^\]]+)\]/)
  assert.ok(match,'Daftar cache addAll tidak ditemukan')
  const cached=new Set([...match[1].matchAll(/'([^']+)'/g)].map(m=>m[1]))
- const files=readdirSync('public').filter(f=>/\.(js|css|png|webp|svg|woff2)$/.test(f)&&f!=='sw.js'&&f!=='kampung.svg')
- const missing=files.filter(f=>!cached.has('/'+f))
- assert.deepEqual(missing,[],'Aset belum masuk cache sw.js: '+missing.join(', '))
+ const core=readdirSync('public').filter(f=>/\.(js|css|svg|woff2)$/.test(f)&&f!=='sw.js'&&f!=='kampung.svg')
+ const missing=core.filter(f=>!cached.has('/'+f))
+ assert.deepEqual(missing,[],'Aset inti belum masuk cache sw.js: '+missing.join(', '))
+ assert.match(sw,/\\\.\(webp\|png\)\$/,'Aset gambar harus di-cache on-demand di sw.js')
 })
 
 test('Tas membatasi kapasitas dan harga perabot serta kartu dinaikkan',()=>{
@@ -85,7 +86,7 @@ test('Tas membatasi kapasitas dan harga perabot serta kartu dinaikkan',()=>{
  assert.deepEqual(placedDecor(u),[1])
  assert.deepEqual(u.decor,[1,3])
  assert.deepEqual(items.decor.slice(1).map(x=>x[1]),[180,230,175,300,400])
- assert.deepEqual(items.skin.map(x=>x[1]),[0,110,170,260,360])
+ assert.deepEqual(items.skin.map(x=>x[1]),[0,110,170,260,360,0])
  assert.equal(items.outfit.length,8)
  assert.ok(items.outfit[5]&&items.outfit[6]&&items.outfit[7])
 })

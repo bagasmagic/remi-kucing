@@ -35,13 +35,53 @@ function slide(el,from,to,duration=330,delay=0,flip=false){
   {translate:'0px 0px',rotate:'0deg',scale:'1'}
  ],duration,delay)
 }
+// Keep native scroll containers connected during a swipe, including bot and room updates.
+function refreshRows(current,next){
+ const previous=[...current.children],children=[...next.children]
+ const scrolling=current.matches('.pile,.groups')
+ if(!scrolling&&previous.length!==children.length){current.replaceChildren(...children);return}
+ for(const old of previous.slice(children.length))old.remove()
+ children.forEach((child,i)=>{
+  const old=previous[i]
+  if(!old){current.append(child);return}
+  if(child.matches('.pileEnd')&&old.matches('.pileEnd'))return
+  if(child.matches('.middle,.trash,.pile,.groups')&&old.className===child.className)refreshRows(old,child)
+  else if(!scrolling||!old.isEqualNode(child))old.replaceWith(child)
+ })
+}
+function readOffset(el,vertical){
+ const offset=vertical?el.scrollTop:el.scrollLeft
+ const max=vertical?el.scrollHeight-el.clientHeight:el.scrollWidth-el.clientWidth
+ return max-offset>1?offset:null
+}
+export function paintTable(root,html,round){
+ const template=document.createElement('template')
+ template.innerHTML=html
+ const next=template.content.firstElementChild,current=root.querySelector('.table')
+ const same=current?.dataset.round===String(round)&&current.classList.contains('playing')===next.classList.contains('playing')
+ const left=same?readOffset(current.querySelector('.pile'),false):null
+ const top=same?readOffset(current.querySelector('.groups'),true):null
+ if(same){
+  current.className=next.className
+  current.style.cssText=next.style.cssText
+  refreshRows(current,next)
+ }else{
+  next.dataset.round=round
+  root.replaceChildren(next)
+ }
+ for(const [selector,offset,vertical] of [['.pile',left,false],['.groups',top,true]]){
+  const el=root.querySelector(selector)
+  if(vertical)el.scrollTop=offset??el.scrollHeight
+  else el.scrollLeft=offset??el.scrollWidth
+  el.dataset.browsing=readOffset(el,vertical)==null?'':'1'
+ }
+}
 export function capture(){
  const loc=new Map()
  for(const el of document.querySelectorAll('.table [data-card]'))loc.set(+el.dataset.card,box(el))
- const pileEl=$('.pile'),myGroupsEl=$('.myGroups')
- const pileAtEnd=!pileEl||pileEl.scrollLeft+pileEl.clientWidth>=pileEl.scrollWidth-12
+ const myGroupsEl=$('.myGroups')
  const myGroupsAtEnd=!myGroupsEl||myGroupsEl.scrollLeft+myGroupsEl.clientWidth>=myGroupsEl.scrollWidth-12
- return {loc,hand:$('.hand')?.scrollLeft,deck:box($('.deck')),pile:pileEl?.scrollLeft,pileAtEnd,groups:$('.groups')?.scrollTop,myGroups:myGroupsEl?.scrollLeft,myGroupsAtEnd}
+ return {loc,hand:$('.hand')?.scrollLeft,deck:box($('.deck')),myGroups:myGroupsEl?.scrollLeft,myGroupsAtEnd}
 }
 function hiddenFlight(from,to,delay=0){
  if(!from||!to||reduced.matches)return
@@ -58,9 +98,7 @@ export function transition(before,prev,s){
   $('.table').append(drag.ghost)
  }
  const same=prev===s,deal=!prev||prev.phase==='end'||prev.round!==s.round
- const pile=$('.pile'),groups=$('.groups'),myGroups=$('.myGroups')
- if(pile)pile.scrollLeft=deal||before.pileAtEnd||before.pile==null?99999:before.pile
- if(groups)groups.scrollTop=same?before.groups:99999
+ const myGroups=$('.myGroups')
  if(myGroups)myGroups.scrollLeft=deal||before.myGroupsAtEnd||before.myGroups==null?99999:before.myGroups
  const hand=$('.hand')
  if(hand){
@@ -114,7 +152,7 @@ function fitHand(){
  if(!rail||!h)return
  rail.classList.remove('overflowing')
  const list=cards()
- if(list.length>8&&list.at(-1).offsetLeft+list.at(-1).offsetWidth-list[0].offsetLeft>rail.clientWidth-6)rail.classList.add('overflowing')
+ if(list.length>8&&list.at(-1).offsetLeft+list.at(-1).offsetWidth-list[0].offsetLeft>h.clientWidth-6)rail.classList.add('overflowing')
  updateArrows()
 }
 function updateArrows(){
@@ -128,16 +166,26 @@ function updateArrows(){
 window.addEventListener('resize',()=>{
  fitHand()
  const pile=$('.pile')
- if(pile&&!pile.dataset.browsing)pile.scrollLeft=pile.scrollWidth
+ if(pile){
+  if(!pile.dataset.browsing)pile.scrollLeft=pile.scrollWidth
+  pile.dataset.browsing=readOffset(pile,false)==null?'':'1'
+ }
  const groups=$('.groups')
  if(groups&&!groups.dataset.browsing)groups.scrollTop=groups.scrollHeight
 })
 document.addEventListener('scroll',e=>{
  const pile=e.target
- if(pile.matches?.('.groups'))pile.dataset.browsing=pile.scrollTop+pile.clientHeight<pile.scrollHeight-6?'1':''
- if(pile.matches?.('.pile'))pile.dataset.browsing=pile.scrollLeft+pile.clientWidth<pile.scrollWidth-12?'1':''
+ if(pile.matches?.('.groups'))pile.dataset.browsing=readOffset(pile,true)!=null?'1':''
+ if(pile.matches?.('.pile'))pile.dataset.browsing=readOffset(pile,false)!=null?'1':''
 },true)
 document.addEventListener('click',e=>{
+ const jump=e.target.closest('.pileEnd')
+ if(jump){
+  const pile=jump.previousElementSibling
+  pile.scrollLeft=pile.scrollWidth
+  pile.dataset.browsing=''
+  return
+ }
  const b=e.target.closest('.railArrow')
  if(b){
   const h=$('.hand')

@@ -1,8 +1,8 @@
+import {isShopOpen,residentMission,residents,windowFor} from './stories.js'
 import {good} from './stickers.js'
 import {portrait} from './actor.js'
 import {motif,bagCap,bagUsed,bagSpaceFor} from './market.js'
 import {rank,suit,label} from './game.js'
-import {icon} from './hud.js'
 
 const bases=[
  {name:'Kopi',col:'#6b3e2e',cap:'#e8c89e'},
@@ -42,9 +42,17 @@ const fabrics=[
  {name:'Kuning Kotak',bg:'#e3aa30',pat:3}
 ]
 const swatchSvg=f=>tile(8+f.pat,46)
-const heartStr=(n,max)=>Array.from({length:max},(_,i)=>'<svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20"><path d="M10 17C-8 7 5 -2 10 6C15 -2 28 7 10 17Z" fill="'+(i<n?'#da5249':'#f5dfbf')+'" stroke="#70362b" stroke-width="1.6"/></svg>').join('')
+const unit={0:'pesanan',3:'pasang',4:'kain',5:'balok',7:'gelas',harvest:'poin'}
+const seconds={0:25,3:35,4:28,5:30,7:25,harvest:15}
+const score=m=>m.served??m.matched??m.got??m.score??(m.stack.length-1)
+function timerHead(m){
+ const duration=seconds[m.i]
+ m.until??=performance.now()+duration*1000
+ const left=Math.max(0,(m.until-performance.now())/1000)
+ return '<div class="mgHead"><span class="mgBadge" id="mgCount">'+score(m)+' '+unit[m.i]+'</span><span class="mgBadge" id="mgTime">'+Math.ceil(left)+' detik</span></div><div class="mgBar"><i id="mgProg" style="width:'+left/duration*100+'%"></i></div>'
+}
 
-export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
+export function createMinigames({effect=()=>{},user,show,btn,msg,dlg,store,tasks}){
  let cur=null,timers=[],intervals=[],raf=0,keyDown=null,keyUp=null
  let lastConveyorStart=-1,lastMemoryLayout=''
  function clear(){
@@ -56,19 +64,88 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
   cur=null
  }
  if(dlg?.addEventListener)dlg.addEventListener('close',()=>{if(!dlg.open)clear()})
- function finish(i,bonus,note){
-  const pay=tasks[i][2]+bonus
-  clear();dlg.close();user.cool[i]=Date.now()+90000
-  user.coins+=pay;store()
-  msg(note||('+'+pay+' koin'+(bonus?' (bonus +'+bonus+')':'')))
+ function endRound(me){
+  const i=me.i,total=score(me)
+  clear();dlg.close()
+  if(i==='harvest'){
+   const got=total>=8?3:total>=4?2:1
+   const added=Math.min(got,bagSpaceFor(user,'catnip'))
+   user.trees[me.tree]=Date.now()+120000;user.fruit+=added;store({kind:'catnip',amount:added})
+   msg('Skor '+total+', +'+added+' catnip'+(added<got?' (tas penuh)':''))
+   return
+  }
+  if(!total)return msg('Waktu habis — Skor 0')
+  const base=tasks[i][2],target=i===0||i===7?3:6
+  const pay=Math.ceil(base*Math.min(total,target)/target)+Math.min(10,Math.max(0,total-target)*2)
+  user.cool[i]=Date.now()+90000
+  user.coins+=pay;store({kind:'coin',amount:pay})
+  msg('Waktu habis! '+total+' '+unit[i]+', +'+pay+' koin')
  }
- function fail(note){
-  clear();dlg.close();msg(note||'Yah, gagal! Coba lagi yuk')
+ function running(me){
+  if(cur!==me||!dlg.open)return false
+  if(performance.now()<me.until)return true
+  endRound(me)
+  return false
+ }
+ function watch(me){
+  intervals.push(setInterval(()=>{
+   if(cur!==me)return
+   if(!dlg.open)return clear()
+   if(!running(me))return
+   const left=Math.max(0,(me.until-performance.now())/1000)
+   const bar=dlg.querySelector('#mgProg'),clock=dlg.querySelector('#mgTime'),count=dlg.querySelector('#mgCount')
+   if(bar){
+    bar.style.width=left/seconds[me.i]*100+'%'
+    if(left<=5)bar.style.background='#d44538'
+   }
+   if(clock)clock.textContent=Math.ceil(left)+' detik'
+   if(count)count.textContent=score(me)+' '+unit[me.i]
+  },80))
+ }
+ // Warung. Each tap packs one item, including repeats of the same snack.
+ function startSnacks(){
+  const [title,names]=tasks[0]
+  const picture=i=>'<i class="snackPicture" aria-hidden="true" style="background-position:'+i%2*100+'% '+Math.floor(i/2)*100+'%"></i>'
+  const me=cur={i:0,served:0,items:[],av:-1}
+  const choices=names.map((name,i)=>btn('mgSnack'+i,picture(i)+name,'snackPick')).join('')
+  show(title,timerHead(me)+'<div class="snackGame"><div class="snackOrder"></div><div class="snackHint" role="status"></div><div class="snackMenu">'+choices+'</div></div>')
+  const order=dlg.querySelector('.snackOrder'),hint=dlg.querySelector('.snackHint')
+  function next(){
+   const size=me.served<2?2:3
+   const previous=me.items.map(item=>item.id).sort().join()
+   do{
+    me.items=Array.from({length:size},()=>({id:Math.floor(Math.random()*4),packed:false}))
+   }while(me.items.map(item=>item.id).sort().join()===previous)
+   me.av=(me.av+1+Math.floor(Math.random()*4))%5
+   order.innerHTML=portrait(me.av)+'<div class="snackTicket">'+me.items.map(({id})=>'<span data-snack="'+id+'">'+picture(id)+'<small>'+names[id]+'</small></span>').join('')+'</div>'
+   hint.textContent=me.served?'Pesanan baru':'Pilih jajanan sesuai pesanan.'
+  }
+  me.pack=id=>{
+   const slot=me.items.findIndex(item=>item.id===id&&!item.packed)
+   if(slot<0){
+    effect('select',{volume:.4})
+    hint.textContent='Pilih yang belum dicentang.'
+    return
+   }
+   me.items[slot].packed=true
+   order.querySelectorAll('[data-snack]')[slot].classList.add('packed')
+   const left=me.items.filter(item=>!item.packed).length
+   if(left){
+    effect('select')
+    hint.textContent='Tinggal '+left+' jajanan lagi.'
+   }else{
+    effect('serve')
+    me.served++
+    dlg.querySelector('#mgCount').textContent=me.served+' pesanan'
+    next()
+   }
+  }
+  next()
  }
 
- // 1. WARUNG / KAFE — BARISTA RUSH (25s real-time)
- function startBarista(taskIdx=0){
-  const [title,,pay]=tasks[taskIdx]
+ // Kafe
+ function startBarista(){
+  const [title]=tasks[7]
   const nextOrder=(prev)=>{
    let base,top,av
    do{
@@ -80,34 +157,27 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
    }while(prev&&av===prev.av)
    return {base,top,av,pat:100}
   }
-  cur={i:taskIdx,time:25,served:0,combo:0,pickBase:null,order:nextOrder(null)}
+  effect('cup')
+  cur={i:7,served:0,combo:0,pickBase:null,order:nextOrder(null)}
   const me=cur
   function paint(){
    if(cur!==me)return
-   const {order,pickBase,served,combo,time}=me
-   const head='<div class="mgHead"><span class="mgBadge">'+icon('coffee',15)+'<span>'+served+' gelas'+(combo>1?' (×'+combo+')':'')+'</span></span><span class="mgBadge" id="mgTime">'+Math.ceil(time)+'d</span></div><div class="mgBar"><i id="mgProg" style="width:'+(time/25*100)+'%"></i></div>'
+   const {order,pickBase}=me
+   const head=timerHead(me)
    const stage='<div class="mgCupStage"><div>'+portrait(order.av)+'<div class="mgBar" style="margin:4px 0 0;height:6px"><i id="mgPat" style="width:'+order.pat+'%;background:#59a87a"></i></div></div><div class="mgOrder"><b>'+bases[order.base].name+' + '+tops[order.top].name+'</b><div>'+cupSvg(order.base,order.top)+'</div></div><div style="text-align:center"><small>Racikan</small><div>'+cupSvg(pickBase,null)+'</div></div></div>'
    const bRow='<small>1. Pilih minuman:</small><div class="mgGrid c2" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px">'+bases.map((b,k)=>btn('mgBase'+k,tile(k,28)+'<small>'+b.name+'</small>','mgPick'+(pickBase===k?' lit':''))).join('')+'</div>'
    const tRow='<small style="display:block;margin-top:8px">2. Tambah topping:</small><div class="mgGrid c2" style="grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px">'+tops.map((t,k)=>btn('mgTop'+k,tile(k+4,28)+'<small>'+t.name+'</small>','mgPick',pickBase==null)).join('')+'</div>'
-   show(title+' (+'+pay+')',head+stage+bRow+tRow)
+   show(title,head+stage+bRow+tRow)
   }
   paint()
   intervals.push(setInterval(()=>{
-   if(cur!==me||!dlg.open)return clear()
-   me.time-=0.1
+   if(cur!==me)return
+   if(!dlg.open)return clear()
+   if(!running(me))return
    const decay=10+Math.min(8,me.combo*1.5)
    me.order.pat-=decay*0.1
    if(me.order.pat<=0){me.combo=0;me.order=nextOrder(me.order);me.pickBase=null;paint();return}
-   if(me.time<=0){
-    if(me.served>=3){
-     const bonus=Math.min(10,(me.served-3)*2)
-     finish(me.i,bonus,'Mantap! '+me.served+' gelas disajikan (+'+(pay+bonus)+' koin)')
-    }else fail('Baru '+me.served+'/3 gelas. Yuk coba lagi!')
-    return
-   }
-   const tEl=dlg.querySelector('#mgTime'),pEl=dlg.querySelector('#mgProg'),patEl=dlg.querySelector('#mgPat')
-   if(tEl)tEl.textContent=Math.ceil(me.time)+'d'
-   if(pEl)pEl.style.width=Math.max(0,me.time/25*100)+'%'
+   const patEl=dlg.querySelector('#mgPat')
    if(patEl){patEl.style.width=Math.max(0,me.order.pat)+'%';patEl.style.background=me.order.pat<35?'#df4c55':'#59a87a'}
   },100))
   me.paint=paint
@@ -115,85 +185,75 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
  }
 
  // 2. MINIMARKET — MEMORY FLIP 4×3 (35s)
- function startMemory(){
-  const [title,,pay]=tasks[3]
+ function memoryDeck(){
   const ranks=shuffle([0,1,2,3,4,5,6,7,8,9,10,11,12]).slice(0,6)
   const suits=shuffle([0,1,2,3,0,1,2,3]).slice(0,6)
   const chosen=ranks.map((r,k)=>r+suits[k]*13)
   let deck=shuffle([...chosen,...chosen])
   if(deck.join(',')===lastMemoryLayout)deck=shuffle(deck)
   lastMemoryLayout=deck.join(',')
-  const cards=deck.map((card,k)=>({card,open:false,done:false,id:k}))
-  cur={i:3,cards,flipped:[],matched:0,time:35,lock:false}
+  return deck.map((card,k)=>({card,open:false,done:false,id:k}))
+ }
+ function startMemory(){
+  const [title]=tasks[3]
+  cur={i:3,cards:memoryDeck(),flipped:[],matched:0,lock:false}
   const me=cur
   function paint(){
    if(cur!==me)return
-   const head='<div class="mgHead"><span class="mgBadge">'+icon('cards',15)+'<span>'+me.matched+'/6 pasang</span></span><span class="mgBadge" id="mgTime">'+Math.ceil(me.time)+'d</span></div><div class="mgBar"><i id="mgProg" style="width:'+(me.time/35*100)+'%"></i></div>'
+   const head=timerHead(me)
    const grid='<div class="mgFlipGrid">'+me.cards.map((c,idx)=>{
     if(c.done)return '<button class="mgFaceCard ok" aria-label="'+label(c.card)+'" disabled>'+cardFace(c.card)+'</button>'
     if(c.open)return '<button class="mgFaceCard lit" aria-label="'+label(c.card)+'" disabled>'+cardFace(c.card)+'</button>'
     return btn('mflip'+idx,'','mgBackCard" aria-label="Kartu tertutup" style="background:'+motif(user.skin)+'')
    }).join('')+'</div>'
-   show(title+' (+'+pay+')',head+grid)
+   show(title,head+grid)
   }
   paint()
-  intervals.push(setInterval(()=>{
-   if(cur!==me||!dlg.open)return clear()
-   me.time-=0.1
-   if(me.time<=0){fail('Waktu habis! Terbuka '+me.matched+'/6 pasang');return}
-   const tEl=dlg.querySelector('#mgTime'),pEl=dlg.querySelector('#mgProg')
-   if(tEl)tEl.textContent=Math.ceil(me.time)+'d'
-   if(pEl)pEl.style.width=Math.max(0,me.time/35*100)+'%'
-  },100))
   me.paint=paint
  }
 
  // 3. BUTIK PITA — CONVEYOR KAIN (CANVAS)
  function startConveyor(){
-  const [title,,pay]=tasks[4]
+  const [title]=tasks[4]
   const order=shuffle([0,1,2,3])
   if(order[0]===lastConveyorStart)order.push(order.shift())
   lastConveyorStart=order[0]
-  const targets=order.slice(0,3)
-  cur={i:4,targets,waveIdx:0,waveGot:0,got:0,need:6,hearts:3,time:28,speed:78,rolls:[],floats:[],spawn:0}
+  const targets=order
+  cur={i:4,targets,waveIdx:0,waveGot:0,got:0,speed:78,rolls:[],floats:[],spawn:0}
   const me=cur
   const trayHTML=()=>{
    const f=fabrics[me.targets[me.waveIdx]]
-   return swatchSvg(f)+'<div style="line-height:1.25"><b style="display:block;font-size:14px">Tap '+f.name+'!</b><small style="color:#7a563f">Pesanan '+(me.waveIdx+1)+'/3 ('+me.waveGot+'/2)</small></div>'
+   return swatchSvg(f)+'<div style="line-height:1.25"><b style="display:block;font-size:14px">Tap '+f.name+'!</b><small style="color:#7a563f">Terkumpul '+me.waveGot+' dari 2</small></div>'
   }
-  const head='<div class="mgHead"><span id="mgHearts" class="mgHearts">'+heartStr(3,3)+'</span><span class="mgBadge" id="mgCount">0/6</span><span class="mgBadge" id="mgTime">28d</span></div><div id="mgTray" class="mgTray" style="min-height:48px;padding:4px 10px">'+trayHTML()+'</div>'
-  show(title+' (+'+pay+')',head+'<canvas id="mgCanvas" width="360" height="220"></canvas>')
+  const head=timerHead(me)+'<div id="mgTray" class="mgTray" style="min-height:48px;padding:4px 10px">'+trayHTML()+'</div>'
+  show(title,head+'<canvas id="mgCanvas" width="360" height="220"></canvas>')
   const canvas=dlg.querySelector('#mgCanvas'),ctx=canvas.getContext('2d')
   const lanes=[68,154]
   canvas.onpointerdown=e=>{
-   if(cur!==me)return
+   if(!running(me)||performance.now()<me.retryAt)return
    const b=canvas.getBoundingClientRect(),u=(e.clientX-b.left)*360/b.width,v=(e.clientY-b.top)*220/b.height
    const idx=me.rolls.findIndex(r=>Math.hypot(u-r.x,v-r.y)<30)
    if(idx<0)return
+   effect('fabric')
    const roll=me.rolls.splice(idx,1)[0]
    const curTarget=me.targets[me.waveIdx]
    if(roll.type===curTarget){
-    me.got++;me.waveGot++;me.speed+=8
+    me.got++;me.waveGot++;me.speed=Math.min(200,me.speed+8)
     me.floats.push({x:roll.x,y:roll.y,text:'+1!',col:'#2e7d4f',life:1})
-    const cEl=dlg.querySelector('#mgCount');if(cEl)cEl.textContent=me.got+'/'+me.need
-    if(me.got>=me.need){finish(4,me.hearts===3?4:0);return}
-    if(me.waveGot>=2&&me.waveIdx<me.targets.length-1){
-     me.waveIdx++;me.waveGot=0
+    if(me.waveGot>=2){
+     me.waveIdx=(me.waveIdx+1)%me.targets.length;me.waveGot=0
      me.floats.push({x:180,y:112,text:'Ganti kain!',col:'#6a3d1f',life:1.3})
     }
     const trEl=dlg.querySelector('#mgTray');if(trEl)trEl.innerHTML=trayHTML()
    }else{
-    me.hearts--;me.floats.push({x:roll.x,y:roll.y,text:'Salah!',col:'#c6343e',life:1})
-    const hEl=dlg.querySelector('#mgHearts');if(hEl)hEl.innerHTML=heartStr(me.hearts,3)
-    if(me.hearts<=0)fail('Kesempatan habis! Terkumpul '+me.got+'/'+me.need)
+    me.retryAt=performance.now()+500;me.floats.push({x:roll.x,y:roll.y,text:'Salah!',col:'#c6343e',life:1})
    }
   }
   let last=performance.now()
   function tick(now){
-   if(cur!==me||!dlg.open)return
+   if(!running(me))return
    const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now
-   me.time-=dt;me.spawn-=dt
-   if(me.time<=0){fail('Waktu habis! Terkumpul '+me.got+'/'+me.need);return}
+   me.spawn-=dt
    if(me.spawn<=0){
     me.spawn=Math.max(0.55,1.02-me.got*0.05)
     const lane=Math.floor(Math.random()*2)
@@ -233,30 +293,29 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
     if(fl.life<=0){me.floats.splice(k,1);continue}
     ctx.globalAlpha=fl.life;ctx.font='900 16px Nunito, sans-serif';ctx.fillStyle=fl.col;ctx.textAlign='center';ctx.fillText(fl.text,fl.x,fl.y);ctx.globalAlpha=1
    }
-   const tEl=dlg.querySelector('#mgTime');if(tEl)tEl.textContent=Math.ceil(me.time)+'d'
    raf=requestAnimationFrame(tick)
   }
   raf=requestAnimationFrame(tick)
  }
 
- // 4. GRIYA KAYU — MENARA BALOK KAYU (CANVAS STACKER)
+ // 4. GRIYA PERABOT — MENARA BALOK KAYU (CANVAS STACKER)
  function startStacker(){
-  const [title,,pay]=tasks[5]
+  const [title]=tasks[5]
   const blockH=26,floorY=228,swingY=46
   const pals=shuffle(woodPalettes)
   const palFor=k=>k===0?plinthWood:pals[(k-1)%pals.length]
   cur={
-   i:5,hearts:3,need:6,cam:0,
+   i:5,cam:0,
    stack:[{x:180,y:floorY-blockH/2,w:104,h:blockH,pal:plinthWood}],
    swing:{x:180,w:92,h:blockH,dir:1,speed:118,pal:palFor(1)},
    falling:null,offcuts:[],particles:[],floats:[]
   }
   const me=cur
-  const head='<div class="mgHead"><span id="mgHearts" class="mgHearts">'+heartStr(3,3)+'</span><span class="mgBadge" id="mgCount">0/6 balok</span></div>'
-  show(title+' (+'+pay+')',head+'<canvas id="mgCanvas" width="360" height="240"></canvas>'+btn('mgDrop','Jatuhkan Balok!','primary wide'))
+  const head=timerHead(me)
+  show(title,head+'<canvas id="mgCanvas" width="360" height="240"></canvas>'+btn('mgDrop','Jatuhkan Balok!','primary wide'))
   const canvas=dlg.querySelector('#mgCanvas'),ctx=canvas.getContext('2d')
   me.drop=()=>{
-   if(cur!==me||me.falling)return
+   if(!running(me)||me.falling)return
    const s=me.swing
    me.falling={x:s.x,y:swingY-me.cam,w:s.w,h:s.h,pal:s.pal,vy:0}
   }
@@ -368,7 +427,7 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
    ctx.closePath();ctx.fill()
   }
   function tick(now){
-   if(cur!==me||!dlg.open)return
+   if(!running(me))return
    const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now
    const top=me.stack.at(-1)
    const targetCam=Math.max(0,(me.stack.length-1)*blockH-92)
@@ -386,17 +445,16 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
      const dx=f.x-top.x
      const fL=f.x-f.w/2,fR=f.x+f.w/2,tL=top.x-top.w/2,tR=top.x+top.w/2
      const overlap=Math.min(fR,tR)-Math.max(fL,tL)
+     if(overlap>0)effect('crate',{pan:(f.x-180)/500})
      const seamY=landY+blockH/2
      if(Math.abs(dx)<=6){
       const nw=Math.min(f.w,top.w)
       me.stack.push({x:top.x,y:landY,w:nw,h:blockH,pal:f.pal})
       spawnDust(top.x,seamY,nw,12)
       me.floats.push({x:top.x,y:landY-10,text:'Pas!',col:'#2e7d4f',life:1})
-      me.swing.w=Math.max(38,nw);me.swing.speed+=15
+      me.swing.w=Math.max(38,nw);me.swing.speed=Math.min(340,me.swing.speed+15)
       const count=me.stack.length-1
       me.swing.pal=palFor(count+1)
-      const cEl=dlg.querySelector('#mgCount');if(cEl)cEl.textContent=count+'/6 balok'
-      if(count>=me.need){finish(5,me.hearts===3?4:0,'Menara balok rapi! +'+(pay+(me.hearts===3?4:0))+' koin');return}
      }else if(overlap>=Math.min(f.w,top.w)*0.24){
       const oL=Math.max(fL,tL),oR=Math.min(fR,tR)
       const nw=Math.max(34,oR-oL)
@@ -413,17 +471,12 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
       me.stack.push({x:nx,y:landY,w:nw,h:blockH,pal:f.pal})
       spawnDust(nx,seamY,nw,9)
       me.floats.push({x:nx,y:landY-10,text:'+1!',col:'#6a3d1f',life:0.9})
-      me.swing.w=Math.max(38,nw);me.swing.speed+=16
+      me.swing.w=Math.max(38,nw);me.swing.speed=Math.min(340,me.swing.speed+16)
       const count=me.stack.length-1
       me.swing.pal=palFor(count+1)
-      const cEl=dlg.querySelector('#mgCount');if(cEl)cEl.textContent=count+'/6 balok'
-      if(count>=me.need){finish(5,me.hearts===3?4:0,'Menara balok mantap! +'+(pay+(me.hearts===3?4:0))+' koin');return}
      }else{
-      me.hearts--
       me.offcuts.push({x:f.x,y:landY,w:f.w,h:blockH,vx:dx<0?-50:50,vy:-40,rot:0,vr:dx<0?-3:3,pal:f.pal,life:1.4})
       me.floats.push({x:f.x,y:landY-12,text:'Meleset!',col:'#c6343e',life:1})
-      const hEl=dlg.querySelector('#mgHearts');if(hEl)hEl.innerHTML=heartStr(me.hearts,3)
-      if(me.hearts<=0){fail('Balok jatuh semua! Berhasil '+(me.stack.length-1)+'/6');return}
      }
     }
    }
@@ -494,11 +547,12 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
  // 5. KEBUN — TANGKAP JERUK (CANVAS 15s)
  function harvest(tree){
   if(user.trees[tree]>Date.now())return msg('Catnip masih tumbuh')
-  if(bagSpaceFor(user,'catnip')<=0)return msg('Tas catnip penuh ('+bagUsed(user)+'/'+bagCap(user)+' slot)! Jual di Warung atau buka menu Tas untuk perbesar.')
+  if(bagSpaceFor(user,'catnip')<=0)return msg('Tas penuh ('+bagUsed(user)+'/'+bagCap(user)+' slot)! Jual di Warung atau buka menu Tas untuk perbesar.')
   clear()
-  cur={i:'harvest',tree,bx:180,score:0,time:15,items:[],spawn:0,keys:new Set()}
+  cur={i:'harvest',tree,bx:180,score:0,items:[],spawn:0,keys:new Set()}
   const me=cur
-  show('Tangkap Catnip!','<div class="mgHead"><span class="mgBadge" id="mgScore">'+tile(13,18)+'<span>0 poin</span></span><span class="mgBadge" id="mgTime">15d</span></div><canvas id="mgCanvas" width="360" height="240"></canvas><small style="display:block;text-align:center">Geser keranjang. Emas +2, Daun busuk −1</small>')
+  show('Tangkap Catnip!',timerHead(me)+'<canvas id="mgCanvas" width="360" height="240"></canvas><small style="display:block;text-align:center">Geser keranjang. Emas +2, Daun busuk −1</small>')
+  watch(me)
   const canvas=dlg.querySelector('#mgCanvas'),ctx=canvas.getContext('2d')
   const moveTo=clientX=>{const b=canvas.getBoundingClientRect();me.bx=Math.max(32,Math.min(328,(clientX-b.left)*360/b.width))}
   canvas.onpointerdown=e=>moveTo(e.clientX)
@@ -508,18 +562,11 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
   window.addEventListener('keydown',keyDown);window.addEventListener('keyup',keyUp)
   let last=performance.now()
   function tick(now){
-   if(cur!==me||!dlg.open)return
+   if(!running(me))return
    const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now
-   me.time-=dt;me.spawn-=dt
+   me.spawn-=dt
    if(me.keys.has('arrowleft')||me.keys.has('a'))me.bx=Math.max(32,me.bx-240*dt)
    if(me.keys.has('arrowright')||me.keys.has('d'))me.bx=Math.min(328,me.bx+240*dt)
-   if(me.time<=0){
-    const sc=me.score,got=sc>=8?3:sc>=4?2:1
-    const space=bagSpaceFor(user,'catnip'),added=Math.min(got,space)
-    clear();dlg.close();user.trees[tree]=Date.now()+120000;user.fruit+=added;store()
-    msg('Skor '+sc+', +'+added+' catnip'+(added<got?' (tas penuh)':''))
-    return
-   }
    if(me.spawn<=0){
     me.spawn=0.58
     const r=Math.random(),kind=r<0.18?'gold':r<0.42?'bad':'reg'
@@ -533,8 +580,8 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
     const it=me.items[k];it.y+=it.vy*dt
     if(it.y>=196&&it.y<=222&&Math.abs(it.x-me.bx)<36){
      me.items.splice(k,1)
+     if(it.kind!=='bad')effect('pluck',{pan:(it.x-180)/480,volume:it.kind==='gold'?1:.72})
      me.score=Math.max(0,me.score+(it.kind==='gold'?2:it.kind==='bad'?-1:1))
-     const sEl=dlg.querySelector('#mgScore');if(sEl)sEl.innerHTML=tile(13,18)+'<span>'+me.score+' poin</span>'
      continue
     }
     if(it.y>255){me.items.splice(k,1);continue}
@@ -547,30 +594,40 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
     ctx.restore()
    }
    good(ctx,15,me.bx-36,177,72,60)
-   const tEl=dlg.querySelector('#mgTime');if(tEl)tEl.textContent=Math.ceil(me.time)+'d'
    raf=requestAnimationFrame(tick)
   }
   raf=requestAnimationFrame(tick)
  }
 
  function start(i){
+  if(!isShopOpen(i))return msg('Toko sudah tutup')
+  if(i===3){
+   const q=user.quests?.[2],w=windowFor(residents[2])
+   if(!residentMission(2,3,user)||q?.start!==w.start||user.cool[3]>q.before)
+    return msg('Temui Cimol saat bertugas di minimarket')
+  }
   const left=user.cool[i]-Date.now()
   if(left>0){msg('Pesanan baru dalam '+Math.ceil(left/1000)+' detik');return}
   clear()
-  if(i===0||i===7)startBarista(i)
+  if(i===0)startSnacks()
+  else if(i===7)startBarista()
   else if(i===3)startMemory()
   else if(i===4)startConveyor()
   else if(i===5)startStacker()
+  if(cur)watch(cur)
  }
 
  function act(a){
+  if(cur&&/^(mg|mflip)/.test(a)&&!running(cur))return true
+  if(cur?.i===0&&/^mgSnack[0-3]$/.test(a)){cur.pack(Number(a.at(-1)));return true}
   if(a==='mgDrop'&&cur?.i===5){cur.drop();return true}
-  if(a.startsWith('mgBase')&&(cur?.i===0||cur?.i===7)){cur.pickBase=+a.slice(6);cur.paint();return true}
-  if(a.startsWith('mgTop')&&(cur?.i===0||cur?.i===7)&&cur.pickBase!=null){
+  if(a.startsWith('mgBase')&&cur?.i===7){effect('pour',{group:'drink'});cur.pickBase=+a.slice(6);cur.paint();return true}
+  if(a.startsWith('mgTop')&&cur?.i===7&&cur.pickBase!=null){
+   effect('stir',{group:'drink'})
    const t=+a.slice(5)
    if(cur.pickBase===cur.order.base&&t===cur.order.top){
+    effect('serve',{delay:.23,volume:.76})
     cur.served++;cur.combo++;cur.order=cur.nextOrder(cur.order);cur.pickBase=null
-    if(cur.served>=6){finish(cur.i,10,'Luar biasa! 6 gelas super cepat (+'+(tasks[cur.i][2]+10)+' koin)');return true}
     cur.paint()
    }else{
     cur.combo=0;cur.pickBase=null;msg('Racikan salah! Combo reset');cur.paint()
@@ -580,12 +637,19 @@ export function createMinigames({user,show,btn,msg,dlg,store,tasks}){
   if(a.startsWith('mflip')&&cur?.i===3&&!cur.lock){
    const idx=+a.slice(5),c=cur.cards[idx]
    if(!c||c.open||c.done)return true
-   c.open=true;cur.flipped.push(idx);cur.paint()
+   effect('select',{volume:.7});c.open=true;cur.flipped.push(idx);cur.paint()
    if(cur.flipped.length===2){
     const [a0,b0]=cur.flipped,c0=cur.cards[a0],c1=cur.cards[b0]
     if(c0.card===c1.card){
      c0.done=c1.done=true;cur.flipped=[];cur.matched++
-     if(cur.matched>=6){finish(3,cur.time>=12?5:0,'Hebat! Semua kartu cocok!');return true}
+     if(cur.matched%6===0){
+      const me=cur
+      me.lock=true
+      timers.push(setTimeout(()=>{
+       if(!running(me))return
+       me.cards=memoryDeck();me.lock=false;me.paint()
+      },350))
+     }
      cur.paint()
     }else{
      cur.lock=true

@@ -25,12 +25,12 @@ test('Petunjuk misi muncul sekali per pemain saat misi tersedia',()=>{
  let body
  const handle=stories({user,show:(_,html)=>body=html,btn:()=>''})
  at(500)
- handle('talk0')
+ handle('mission0')
  assert.match(body,/MISI PERTAMAMU/)
- handle('talk0')
+ handle('mission0')
  assert.doesNotMatch(body,/MISI PERTAMAMU/)
  user.playerId='kedua'
- handle('talk0')
+ handle('mission0')
  assert.match(body,/MISI PERTAMAMU/)
 })
 test('Hadiah satu kali per sif dan tidak bisa diklaim terlambat',()=>{
@@ -80,13 +80,13 @@ test('Jam aktif NPC: dini hari hanya ronda yang aktif, timePhase & isActiveAt te
  assert.equal(timePhase(1400),'dini_hari')
  assert.equal(isActiveAt(300,1320,120),false)
  assert.equal(isActiveAt(960,390,120),true)
- // At 02:00 (120), only ronda resident (Boba, index 3) is active
+ // At 02:00 (120), only ronda resident (Oyen, index 3) is active
  assert.equal(isResidentActive(0,120),false)
  assert.equal(isResidentActive(1,120),false)
  assert.equal(isResidentActive(2,120),false)
  assert.equal(isResidentActive(3,120),true)
  assert.equal(residents[3].ronda,true)
- // At 12:00 (720), Boba (ronda) rests while daytime residents are active
+ // At 12:00 (720), Oyen (ronda) rests while daytime residents are active
  assert.equal(isResidentActive(0,720),true)
  assert.equal(isResidentActive(1,720),true)
  assert.equal(isResidentActive(2,720),true)
@@ -95,8 +95,8 @@ test('Jam aktif NPC: dini hari hanya ronda yang aktif, timePhase & isActiveAt te
 
 test('Obrolan kontekstual sesuai jam, reaksi pemain, dan tidak mengulang berurutan',async()=>{
  const {residentChatter,pairChatter}=await import('./public/stories.js')
- const diniBoba=residentChatter(3,10,{force:true,minute:120,slot:1})
- assert.match(diniBoba,/dini hari|ronda|kentongan|melek|jaga/i)
+ const diniOyen=residentChatter(3,10,{force:true,minute:120,slot:1})
+ assert.match(diniOyen,/dini hari|ronda|kentongan|melek|jaga/i)
  const diniMochi=residentChatter(0,10,{force:true,minute:120,slot:1})
  assert.match(diniMochi,/istirahat|dini hari|Zzz|besok/i)
  // Non-repeating across consecutive slots
@@ -120,20 +120,20 @@ test('Obrolan kontekstual sesuai jam, reaksi pemain, dan tidak mengulang berurut
  assert.match(pPagi,/Pagi|Burung|sarapan/i)
 })
 
-test('Misi Boba langsung memanggil onPlayBoba saat accept3 atau playBoba',()=>{
+test('Misi Oyen langsung memanggil onPlayOyen saat accept3 atau playOyen',()=>{
  const user={coins:0,fruit:0,rounds:0,cool:{}}
  const nop=()=>{}
  let launched=0
- const handle=stories({user,save:nop,show:nop,btn:nop,msg:nop,dlg:{close:nop},refresh:nop,onPlayBoba:()=>{launched++}})
+ const handle=stories({user,save:nop,show:nop,btn:nop,msg:nop,dlg:{close:nop},refresh:nop,onPlayOyen:()=>{launched++}})
  at(1440+1140)
  handle('accept3')
  assert.equal(launched,1)
  assert.ok(user.quests[3])
- handle('playBoba')
+ handle('playOyen')
  assert.equal(launched,2)
 })
 
-test('Misi terjadwal berdasarkan hari dan jam serta skip menuju jadwal berikutnya',async()=>{
+test('Misi terjadwal berdasarkan hari dan jam',async()=>{
  const {dayIndex,dayName}=await import('./public/stories.js')
  // Senin 08:20 -> Mochi open
  at(500)
@@ -147,11 +147,7 @@ test('Misi terjadwal berdasarkan hari dan jam serta skip menuju jadwal berikutny
  at(1440+500)
  assert.equal(dayName(),'Selasa')
  assert.equal(windowFor(residents[0]).open,false)
- // skip0 from Selasa 08:20 jumps to Rabu 06:00 (2*1440 + 360)
- const user={coins:0,fruit:0,rounds:0,cool:{}}
- const nop=()=>{}
- const handle=stories({user,save:nop,show:nop,btn:nop,msg:nop,world:()=>({go:nop}),dlg:{close:nop},refresh:nop})
- handle('skip0')
+ at(2*1440+360)
  assert.equal(now(),2*1440+360)
  assert.equal(dayName(),'Rabu')
  assert.equal(windowFor(residents[0]).open,true)
@@ -201,47 +197,69 @@ test('Journal tidak menampilkan kalimat lama, memuat hari dan jam toko, dan publ
  at(500)
  handle('journal')
  assert.doesNotMatch(body,/Satu menit kampung = satu detik/i)
- assert.match(title,/Senin/)
- assert.match(body,/Jam buka toko/)
+ assert.equal(title,'Jadwal kampung')
+ assert.match(body,/Senin/)
+ assert.match(body,/Misi warga/)
+ handle('shopHours')
+ assert.match(body,/Jam buka/)
  assert.match(body,/Kafe/)
- assert.ok(!title.includes('·'))
- assert.ok(!body.includes('·'))
+ const floatingDot=/[·•⋅‧●∙◦‣⁃]|&(?:bull|bullet|middot|sdot|#183|#8226|#9679|#8901|#x(?:b7|2022|25cf|22c5));|\\u(?:00b7|2022|25cf|22c5)/i
+ assert.doesNotMatch(title,floatingDot)
+ assert.doesNotMatch(body,floatingDot)
  const pubDir=path.resolve('public')
- for(const f of fs.readdirSync(pubDir)){
-  if(!/\.(js|css|html)$/.test(f))continue
+ for(const f of fs.readdirSync(pubDir,{recursive:true})){
+  if(!/\.(js|css|html|svg|json|webmanifest)$/.test(f))continue
   const text=fs.readFileSync(path.join(pubDir,f),'utf8')
-  assert.ok(!text.includes('·'),'Masih ada titik ngambang di public/'+f)
+  assert.doesNotMatch(text,floatingDot,'Masih ada titik ngambang di public/'+f)
  }
 })
 
-test('Butik tutup, peringatan misi dan jam bersama kembali ke jam pribadi saat menunggu',async()=>{
- const {syncClock,isShopOpen,minute}=await import('./public/stories.js')
+test('Jadwal warga dan butik tidak bisa mempercepat waktu',async()=>{
+ const {isShopOpen,minute}=await import('./public/stories.js')
  at(480)
  let html='',dest
  const user={quests:{0:{start:360,done:false}},cool:{}}
  const handle=stories({user,show:(t,b)=>html=b,btn:id=>id,world:()=>({go:i=>dest=i}),dlg:{close(){}},msg:()=>{}})
- handle('wait1')
+ handle('journal')
+ assert.doesNotMatch(html,/wait[0-3]|skip[0-3]|Tunggu/)
+ assert.match(html,/meet0/)
+ assert.equal(handle('wait1'),false)
  assert.match(html,/Mochi/)
  handle('shopWait4')
  assert.match(html,/09:00/)
- assert.doesNotMatch(html,/hangus/)
- handle('shopSkip4')
- assert.equal(dest,4)
- assert.ok(isShopOpen(4))
- syncClock(480000)
- handle('confirmVillage')
+ assert.doesNotMatch(html,/shopSkip4/)
+ assert.doesNotMatch(html,/Tunggu sampai buka/)
+ assert.equal(handle('shopSkip4'),false)
+ assert.equal(isShopOpen(4),false)
  assert.equal(minute(),480)
- handle('shopSkip4')
- assert.equal(values.get('clockMode'),'personal')
- assert.equal(minute(),540)
+ assert.equal(dest,undefined)
+ assert.equal(handle('skip1'),false)
+ assert.equal(minute(),480)
 })
 
-test('Ajakan Cimol dan Oyen membuka aktivitas toko, obrolan tidak mengubah misi',()=>{
+test('Jadwal memakai jam pribadi dan menampilkan Kos Sore saat berjalan maupun tiba',()=>{
+ let html
+ const handle=stories({user:{},show:(t,b)=>html=t+b,btn:id=>id})
+ values.set('clockMode','shared')
+ try{
+  for(const [t,location] of [[980,'Menuju Kos Sore'],[1000,'Kos Sore']]){
+   at(t)
+   assert.equal(now(),t)
+   handle('journal')
+   assert.ok(html.includes(location+' – Aktif'))
+   assert.doesNotMatch(html,/undefined|jam bersama|syncVillage/i)
+  }
+  assert.equal(handle('syncVillage'),false)
+  assert.equal(handle('confirmVillage'),false)
+ }finally{values.delete('clockMode')}
+})
+
+test('Ajakan Cimol dan Boba membuka aktivitas toko, obrolan tidak mengubah misi',()=>{
  for(const [i,t,shop] of [[2,960,3],[1,1440+720,4]]){
   at(t)
   const user={cool:{},rounds:0},started=[],nop=()=>{}
   let body
-  const handle=stories({user,save:nop,show:(_,html)=>body=html,btn:a=>a,msg:nop,dlg:{close:nop},refresh:nop,onTask:k=>started.push(k),onPlayBoba:()=>assert.fail('Remi terbuka')})
+  const handle=stories({user,save:nop,show:(_,html)=>body=html,btn:a=>a,msg:nop,dlg:{close:nop},refresh:nop,onTask:k=>started.push(k),onPlayOyen:()=>assert.fail('Remi terbuka')})
   handle('chat'+i)
   assert.ok(body.includes('reply'+i+'1')&&body.includes('reply'+i+'2'))
   handle('reply'+i+'1')
@@ -256,4 +274,107 @@ test('Ajakan Cimol dan Oyen membuka aktivitas toko, obrolan tidak mengubah misi'
   assert.ok(body.includes('claim'+i))
   assert.deepEqual(started,[shop])
  }
+})
+
+test('Tantangan minimarket hanya dari Cimol saat bertugas dan belum diklaim',async()=>{
+ const {stationMission,residentMission}=await import('./public/stories.js')
+ const user={quests:{},cool:{}}
+ for(const [time,ok] of [[899,false],[900,true],[1259,true],[1260,false],[1440+960,false],[3*1440+960,true],[6*1440+960,true]]){
+  at(time)
+  assert.equal(stationMission(3,user),false)
+  assert.equal(residentMission(2,3,user,time),ok)
+  assert.equal(residentMission(2,5,user,time),false)
+ }
+ user.quests[2]={start:900,done:true}
+ assert.equal(residentMission(2,3,user,960),false)
+ assert.equal(residentMission(2,3,user,3*1440+960),true)
+})
+
+test('Semua warga bisa disapa sejak awal dan menu duel mengikuti level',async()=>{
+ const {rivals,canChallenge}=await import('./public/rivals.js')
+ const user={playerId:'test',rounds:0,cool:{}}
+ let body
+ const handle=stories({user,rivals,show:(_,html)=>body=html,btn:a=>'['+a+']'})
+ for(const {id,name} of rivals){
+  handle('talk'+id)
+  const first=body
+  assert.ok(first.includes('[reply'+id+'1]')&&first.includes('[reply'+id+'2]'),name)
+  assert.equal(first.includes('[duel'+id+']'),canChallenge(user,id),name)
+  assert.doesNotMatch(first,/Lagi mikirin apa|Ayo, kita ketemu|Main remi satu ronde|goDuel|playOyen/)
+  handle('reply'+id+'1')
+  assert.ok(body.includes('Kamu'))
+  handle('talk'+id)
+  assert.notEqual(body,first,name)
+ }
+ assert.deepEqual(user.quests,{})
+})
+test('Dialog tetap nyambung saat tempat berubah dan ajakan misi terpisah',()=>{
+ at(1440+1100)
+ let body,site=4
+ const user={rounds:3,cool:{}}
+ const handle=stories({user,location:()=>site,show:(_,html)=>body=html,btn:a=>'['+a+']'})
+ handle('talk1')
+ assert.match(body,/kupajang/)
+ site=-1
+ handle('reply11')
+ assert.match(body,/kerahnya/)
+ handle('talk3')
+ assert.match(body,/mission3/)
+ assert.doesNotMatch(body,/accept3|Temani satu ronde/)
+ handle('mission3')
+ assert.match(body,/accept3/)
+ assert.deepEqual(user.quests,{})
+})
+
+test('Oyen ingat saran pemain pada pertemuan berikutnya',()=>{
+ at(1100)
+ for(const pick of [1,2]){
+  let body
+  const handle=stories({rain:()=>0,user:{rounds:0},show:(_,html)=>body=html,btn:a=>a})
+  handle('talk3')
+  if(!body.includes('ngantuk'))handle('talk3')
+  assert.match(body,/ngantuk/)
+  handle('reply3'+pick)
+  handle('talk3')
+  assert.match(body,pick===1?/jalan keliling/:/nyanyi pelan/)
+ }
+})
+
+test('Dua cabang tiap warga bisa dilanjutkan sampai lima balon dialog',async()=>{
+ const {rivals}=await import('./public/rivals.js')
+ at(1080)
+ for(const {id,name} of rivals)for(const pick of [1,2]){
+  let body
+  const handle=stories({rivals,rain:()=>0,user:{rounds:0},show:(_,html)=>body=html,btn:a=>'['+a+']'})
+  handle('talk'+id)
+  handle('reply'+id+pick)
+  if(!body.includes('[continueChat')){
+   handle('nextTopic'+id)
+   handle('reply'+id+pick)
+  }
+  const action='continueChat'+id+pick
+  assert.ok(body.includes('['+action+']'),name)
+  handle(action)
+  assert.equal(body.match(/class="bubbleRow/g)?.length,5,name)
+  assert.doesNotMatch(body,/undefined|continueChat/)
+  handle('nextTopic'+id)
+  assert.ok(body.includes('[reply'+id+'1]'),name)
+  if(id===3){
+   assert.doesNotMatch(body,/Aku coba jalan keliling|Aku coba nyanyi pelan/)
+   handle('talk3')
+   assert.match(body,pick===1?/Aku coba jalan keliling/:/Aku coba nyanyi pelan/)
+  }
+ }
+})
+test('Hujan bisa reda di tengah obrolan Oyen tanpa mengubah jawaban',()=>{
+ at(1080)
+ let body,wet=1
+ const handle=stories({rain:()=>wet,user:{rounds:0},show:(_,html)=>body=html,btn:a=>a})
+ handle('talk3')
+ assert.match(body,/deres lagi/)
+ wet=0
+ handle('reply32')
+ assert.match(body,/cipratan/)
+ handle('nextTopic3')
+ assert.doesNotMatch(body,/deres lagi/)
 })

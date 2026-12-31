@@ -54,10 +54,14 @@
 .ceki .stamp small{font-size:clamp(9px,1.2dvh,14px);letter-spacing:.38em}
 .ceki .stamp div{font-size:clamp(10px,2dvh,24px)}
 .ceki .middle{justify-self:center;align-items:flex-end;justify-content:center;min-width:0;max-width:72%;width:fit-content;gap:clamp(12px,2.6vw,38px);overflow:visible;padding:0;background:none}
-.ceki .trash{min-width:0;flex:0 1 auto;display:grid;grid-template-columns:minmax(0,1fr);align-items:end}
+.ceki .pileEnd{display:none;position:absolute;grid-area:1/1;right:2px;align-self:center;z-index:3;width:40px;height:40px;padding:0;min-height:0;border:0;background:transparent;box-shadow:none;touch-action:manipulation}
+.ceki .pile[data-browsing="1"]+.pileEnd{display:grid;place-items:center}
+.ceki .pileEnd svg{box-sizing:border-box;width:33px;height:33px;padding:5px;background:#ffe5a9;color:#56301c;border:2px solid #5d3926;border-radius:50%;box-shadow:0 2px 4px #411d1280;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.ceki .pileEnd:active svg{background:#ffce73}
+.ceki .trash{position:relative;min-width:0;flex:0 1 auto;display:grid;grid-template-columns:minmax(0,1fr);align-items:end}
 .ceki .deck,.ceki .trash{font-size:clamp(12px,1.6dvh,16px);text-align:center;color:#fff4d1;background:none;text-shadow:0 2px #154639}
 .ceki .deck:disabled{opacity:1}
-.ceki .deck{display:flex;flex-direction:column;align-items:center;box-shadow:none;flex:none;padding:0}
+.ceki .deck{min-width:4.9em;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:center;box-shadow:none;flex:none;padding:0}
 .ceki .trash>b,.ceki .deck>b{display:block;white-space:nowrap}
 .ceki .deck .back{--w:var(--m);--dye:#235372;--dye2:#38778a;display:grid;place-items:center;padding:0;border:3px solid #fff3d8;color:#ffdb87;font:normal calc(var(--w)*.48) Georgia;text-shadow:1px 2px #4c3123;isolation:isolate;background:repeating-linear-gradient(45deg,transparent 0 8px,#f6cd7947 8px 9px),repeating-linear-gradient(-45deg,var(--dye) 0 8px,var(--dye2) 8px 10px);box-shadow:0 1px #805d41,0 3px #fbe8be,0 4px #805d41,0 6px #fbe8be,0 7px #805d41,0 9px 5px #192d2f91;margin-bottom:8px}
 .ceki .deck .skin1{--dye:#894735;--dye2:#bc6537}.ceki .deck .skin2{--dye:#155b47;--dye2:#398354}
@@ -200,11 +204,6 @@
 .myEmote{position:absolute;bottom:calc(100% + 14px);right:0;transform-origin:bottom right}
 .myEmote::before{content:"";position:absolute;top:100%;right:12px;border:7px solid transparent;border-top-color:#4a302a;border-bottom:0}
 .myEmote::after{content:"";position:absolute;top:calc(100% - 2.5px);right:14px;border:5px solid transparent;border-top-color:#fffef8;border-bottom:0}
-@media(max-height:560px){
- .myEmote{bottom:50%;right:auto;left:calc(100% + 10px);transform:translateY(50%);transform-origin:left center}
- .myEmote::before{top:50%;right:100%;left:auto;bottom:auto;transform:translateY(-50%);border:7px solid transparent;border-right-color:#4a302a;border-left:0}
- .myEmote::after{top:50%;right:calc(100% - 2.5px);left:auto;bottom:auto;transform:translateY(-50%);border:5px solid transparent;border-right-color:#fffef8;border-left:0}
-}
 @keyframes emotePop{from{opacity:0;scale:.65}to{opacity:1;scale:1}}
 @media(max-width:640px){.seatEmote,.myEmote{font-size:13px;padding:5px 11px;border-radius:12px}}
 .ceki .rivals.many{gap:clamp(4px,1.2vw,16px);flex-wrap:wrap;padding-top:2px}

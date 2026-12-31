@@ -36,7 +36,7 @@
 .collar{position:absolute;left:17px;bottom:4px;width:28px;height:11px;clip-path:polygon(0 0,50% 22%,100% 0,82% 79%,50% 100%,18% 79%);background:#bf3640;border-bottom:3px solid #ffe490}
 .suit2{background:#345796}.suit3{background:#58deb4}.suit4{background:#ae51df}
 @media(max-width:700px){
- .profileBar{gap:5px}.hud [data-a=wallet],.hud .bagBtn{padding:4px 9px;min-height:40px;font-size:12px}.bagBtn span{display:none}.brand{max-width:39vw}.playerTab span{max-width:13vw}
+ .profileBar{gap:5px}.hud [data-a=wallet],.hud .bagBtn{padding:4px 9px;min-height:40px;font-size:12px}.brand{max-width:39vw}.playerTab span{max-width:13vw}
  .ceki .collar{left:50%;translate:-50%;top:33px;bottom:auto;width:22px}
  .ceki .round{display:flex;flex-direction:column;align-items:center;gap:2px}
  #turnClock{font-size:11px;padding:2px 5px}
@@ -97,3 +97,27 @@ dialog .mgFaceCard.ok:disabled{opacity:.78}
 .mgOrder{text-align:center;flex:1}
 .mgOrder b{display:block;font-size:13px;color:#4a302a}
 
+
+/* Warung. Preserve the cabinet's two-by-two snack arrangement. */
+.snackOrder,.snackTicket,.snackTicket>span,dialog .snackPick{display:flex;align-items:center;justify-content:center}
+.snackOrder{background:#71432e;border:2px solid #49291b;border-radius:15px;padding:10px 6px;gap:10px}
+.snackTicket{background:#fff6dd;padding:7px 3px;flex:1;gap:2px;border-radius:10px;color:#4b2c20}
+.snackTicket>span,dialog .snackPick{flex-direction:column;position:relative;font-weight:900;gap:3px}
+.snackTicket>span{flex:1}
+.snackTicket small{font-size:11px;white-space:nowrap}
+.snackPicture{display:block;width:min(12vw,49px);aspect-ratio:1;background:url(jajanan.webp) no-repeat;background-size:200% 200%}
+.snackTicket .packed:after{content:'✓';position:absolute;right:2px;top:0;background:#246348;color:white;font-size:15px;border-radius:50%;width:22px;height:22px;text-align:center;border:1px solid white}
+.snackHint{font-weight:800;font-size:13px;min-height:40px;text-align:center;display:grid;place-items:center;color:#593622}
+.snackMenu{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+dialog .snackPick{background:#fff8e6;border:2px solid #75442b;box-shadow:0 3px #a96d45;border-radius:14px;padding:9px;min-height:94px;font-size:14px;color:#44251b}
+.snackPick .snackPicture{width:clamp(48px,8dvh,62px)}
+dialog .snackPick:active{background:#ffdc8d;transform:translateY(2px)}
+@media(max-height:500px) and (min-width:560px){
+ dialog:has(.snackGame){width:min(660px,96vw)}
+ .snackGame{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6px 14px}
+ .snackMenu{grid-column:2;grid-row:1/3}
+ .snackOrder{align-self:end}
+ .snackHint{align-self:start}
+ dialog .snackPick{padding:2px;min-height:68px}
+ .snackPick .snackPicture{width:44px}
+}

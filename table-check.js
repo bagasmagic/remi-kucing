@@ -3,7 +3,7 @@ import {server} from './server.js'
 import {chromium} from 'playwright-core'
 import {deal,RULE_PRESETS,meld} from './public/game.js'
 import assert from 'node:assert/strict'
-const sizes=[[390,844],[844,390],[320,568],[768,1024],[1366,768]]
+const sizes=[[390,844],[844,390],[320,568],[768,1024],[1366,768],[568,320],[1024,600]]
 const issues=[]
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
 let browser
@@ -16,11 +16,14 @@ try{
  const click=a=>p.locator('[data-a="'+a+'"]').first().click()
  await openShops(p)
  await p.goto(url)
+ await click('authTab-register')
  await p.fill('#name','Belang')
- await p.fill('#pin','1307')
+ await p.fill('#pin','130701')
  await click('signup')
+ await p.click('#coach .skip')
  await p.waitForSelector('#village canvas')
- await click('lobby');await click('seat0');await click('offline')
+ if(process.env.REMI_RUG_PREVIEW)await p.screenshot({path:'art-source/check-ground.png'})
+ await click('lobby');await click('seat0');assert.equal(await p.locator('dialog [data-a=join]').count(),0);await click('offline');await p.click('.postRules > summary')
  assert.deepEqual(await p.locator('#rulePreset option').evaluateAll(opts=>opts.map(o=>o.value)),['standar','custom'])
  await p.selectOption('#rulePreset','custom')
  assert.ok(await p.locator('.ruleBox').evaluate(e=>e.open))
@@ -32,7 +35,7 @@ try{
    assert.equal(typeof val==='boolean'?await el.isChecked():await el.inputValue(),typeof val==='boolean'?val:String(val),key+id)
   }
  }
- for(const count of [8,5,2]){
+ for(const count of process.env.SCOOP_ONLY?[]:[8,5,2]){
   const s=deal(Array.from({length:count},(_,i)=>({name:['Belang','Mochi','Kopi','Bintik','Luna','Cilok','Milo','Oyen'][i],avatar:i,score:i*111,bot:i>0})),3)
   s.j=9;s.players[0].hand=[1,2,5,6,10,11,12];s.pile=[8,3,18,17,25,26,27,28,29,30]
   const used=new Set([...s.pile,...s.players[0].hand])
@@ -44,18 +47,23 @@ try{
   s.deck=Array.from({length:s.decks*52},(_,i)=>i).filter(c=>!used.has(c))
   for(const q of s.players.slice(1))q.hand=s.deck.splice(0,7)
   await p.evaluate(s=>{localStorage.local=JSON.stringify(s);localStorage.botTempo=JSON.stringify('step')},s)
-  await p.reload()
+  await p.reload();await click('continueGame')
   await click('lobby');await click('seat0');await click('resume')
   await p.waitForSelector('.table.ceki')
   await p.waitForTimeout(800)
+  if(await p.locator('[data-a=lessonSkip]').isVisible())await click('lessonSkip')
   await click('pick1');await click('pick2')
   for(const [width,height] of sizes){
    await p.setViewportSize({width,height})
    await p.waitForTimeout(200)
    const bad=await p.evaluate(()=>{
     const bad=[]
+    const last=document.querySelector('.hand .card:last-child').getBoundingClientRect()
+    const sortButton=document.querySelector('.actions [data-a=sort]').getBoundingClientRect()
+    if(last.right>sortButton.left && last.bottom>sortButton.top && last.top<sortButton.bottom)bad.push('hand covers sort')
     for(const el of document.querySelectorAll('.ceki nav button,.actions button,.rivals .seat,.deck,.handRail,.turnInfo')){
      const r=el.getBoundingClientRect()
+     if(el.matches('nav .icon')&&Math.abs(r.width-r.height)>.1)bad.push(el.dataset.a+' oval')
      if(!r.width||r.left< -1||r.top< -1||r.right>innerWidth+1||r.bottom>innerHeight+1)bad.push(el.dataset.a||el.className)
     }
     const [sort,lay,discard]=Array.from(document.querySelectorAll('.actions button'),el=>el.getBoundingClientRect())
@@ -64,7 +72,22 @@ try{
     return bad
    })
    if(bad.length)issues.push([width,count,bad])
-   if(process.env.REMI_PREVIEW)await p.screenshot({path:'table-'+count+'-'+width+'.png'})
+   if(count===8&&width===390&&process.env.REMI_RUG_PREVIEW)await p.screenshot({path:'art-source/check-game.png'})
+   if(width<760||height<=560){
+    assert.equal(await p.locator('.myPoints').isVisible(),false)
+    if(process.env.REMI_PREVIEW)await p.screenshot({path:'table-'+count+'-'+width+'.png'})
+    await click('togglePoints')
+    for(const sign of ['.ptPlus','.ptMinus'])assert.ok(await p.locator('.myPoints '+sign).isVisible())
+    const points=await p.locator('.myPoints').boundingBox()
+    const first=await p.locator('.hand .card').first().boundingBox()
+    assert.ok(points.x+points.width<=first.x||points.y>=first.y+first.height,'points cover hand at '+width)
+    if(process.env.REMI_PREVIEW)await p.screenshot({path:'table-'+count+'-'+width+'-open.png'})
+    await click('togglePoints')
+    assert.equal(await p.locator('.myPoints').isVisible(),false)
+   }else{
+    for(const sign of ['.ptPlus','.ptMinus'])assert.ok(await p.locator('.myPoints '+sign).isVisible())
+    if(process.env.REMI_PREVIEW)await p.screenshot({path:'table-'+count+'-'+width+'.png'})
+   }
    if(await p.locator('.openMelds').isVisible()){
     await click('melds')
     assert.equal(await p.locator('.tableDetails section').count(),count)
@@ -82,16 +105,40 @@ try{
    await p.waitForTimeout(300)
    const rect=await p.locator('.actions').boundingBox()
    if(rect.y+rect.height>height+1)issues.push(['after',width,rect])
+   const prompt=await p.locator('.turnInfo .status').boundingBox()
+   for(const label of ['.deck b','.trash b']){
+    const box=await p.locator(label).boundingBox()
+    if(box.y+box.height>prompt.y+1)issues.push(['label covers prompt',width,label])
+   }
    if(process.env.REMI_PREVIEW)await p.screenshot({path:'table-after-'+width+'.png'})
   }
  }
+ const scoop=deal([{name:'Belang',avatar:0},{name:'Mochi',avatar:1,bot:true}],1)
+ scoop.j=13;scoop.pile=[12,2,5,6]
+ scoop.players[0].hand=[3,4,18,31,44,10,11]
+ scoop.deck=Array.from({length:52},(_,i)=>i).filter(i=>![...scoop.pile,...scoop.players[0].hand].includes(i))
+ scoop.players[1].hand=scoop.deck.splice(0,7)
+ await p.setViewportSize({width:320,height:568})
+ await p.evaluate(s=>{localStorage.local=JSON.stringify(s);localStorage.botTempo=JSON.stringify('step')},scoop)
+ await p.reload();await click('continueGame')
+ await click('lobby');await click('seat0');await click('resume')
+ await p.waitForSelector('.table.ceki')
+ if(await p.locator('[data-a=lessonSkip]').isVisible())await click('lessonSkip')
+ await click('pick3');await click('pick4');await click('take1')
+ await p.waitForSelector('dialog [data-a=confirm2]')
+ assert.equal(await p.locator('dialog .cardPreview .card').count(),3)
+ assert.doesNotMatch(await p.innerText('dialog'),/Pilih susunan|Seri|Tris|Turun/i)
+ assert.ok(await p.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+ await click('confirm2')
+ await p.waitForSelector('.myGroups .card')
+ assert.equal(await p.locator('.myGroups .card').count(),5)
  const ready=deal(Array.from({length:8},(_,i)=>({name:['Belang','Mochi','Kopi','Bintik','Luna','Cilok','Milo','Oyen'][i],avatar:i,bot:i>0})),2)
  ready.phase='discard';ready.j=9;ready.pile=[8];ready.drawn=12
  ready.players[0].hand=[1,2,3,4,5,10,23,12]
  ready.deck=Array.from({length:104},(_,i)=>i).filter(i=>![8,...ready.players[0].hand].includes(i))
  for(const q of ready.players.slice(1))q.hand=ready.deck.splice(0,7)
  await p.evaluate(s=>localStorage.local=JSON.stringify(s),ready)
- await p.reload()
+ await p.reload();await click('continueGame')
  await click('lobby');await click('seat0');await click('resume')
  await p.setViewportSize({width:390,height:844})
  await click('pick12')
@@ -122,5 +169,5 @@ try{
  await click('ceki')
  await p.waitForSelector('.myCeki')
  assert.deepEqual(issues,[])
- console.log('Standar & Custom, 15 layouts, scores, rotation and scoop passed')
+ console.log(process.env.SCOOP_ONLY?'Scoop and Ceki passed':`Standar & Custom, ${sizes.length*3} layouts, scores, rotation and scoop passed`)
 }finally{await browser?.close();server.close()}

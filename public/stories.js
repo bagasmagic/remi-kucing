@@ -1,21 +1,10 @@
+import {rainAt} from './weather.js'
+import {canChallenge} from './rivals.js'
 // One real second represents one minute in Kampung Kucing.
 const epoch=Number(localStorage.getItem('kampungOrigin'))||Date.now()-480000
 localStorage.setItem('kampungOrigin',epoch)
-let drift=Number(localStorage.getItem('serverDrift')||0)
-export function syncClock(serverTime){
- if(!Number.isFinite(serverTime))return
- drift=serverTime-Date.now()
- localStorage.setItem('serverDrift',drift)
-}
-const shared=()=>localStorage.getItem('clockMode')==='shared'
-const villageTime=()=> (Date.now()+drift)/1000
-const personalTime=()=> (Date.now()-epoch)/1000+Number(localStorage.getItem('skipTime')||0)
-const time=()=>shared()?villageTime():personalTime()
+export const time=()=> (Date.now()-epoch)/1000+Number(localStorage.getItem('skipTime')||0)
 export const now=()=>Math.floor(time())
-function advanceTo(target){
- localStorage.setItem('skipTime',target-Math.floor((Date.now()-epoch)/1000))
- localStorage.setItem('clockMode','personal')
-}
 export const minute=()=>((now()%1440)+1440)%1440
 export const clock=m=>[Math.floor(m/60)%24,m%60].map(n=>('0'+n).slice(-2)).join(':')
 
@@ -55,10 +44,10 @@ export function isShopOpen(siteIdx,m=minute()){
 }
 
 export const residents=[
- {name:'Mochi',avatar:1,outfit:1,accessory:1,start:360,end:720,days:[0,2,4],activeStart:300,activeEnd:1320,ronda:false,title:'Boneka isi catnip',intro:'Aku mau menjahit tikus kain untuk si kecil. Bisa petik dua tangkai catnip?',finish:'Pas untuk isi bonekanya. Terima kasih!',goal:'Bawa 2 catnip',reward:38,chatter:['Catnipnya seger nih~','Kopi panas juga ready!','Nungguin yang mampir…','Catnip di kebun udah tumbuh belum ya?']},
- {name:'Oyen',avatar:2,outfit:3,accessory:2,start:600,end:1020,days:[1,3,5],activeStart:420,activeEnd:1360,ronda:false,title:'Pita untuk adik',intro:'Aduh, kain pesanan buat pita adikku malah kecampur semua di rak. Bantuin pilah sebentar yuk biar cepet kelar!',finish:'Nah gitu dong, rapih lagi! Makasih banget udah bantuin.',goal:'Pilah kain di Butik',reward:25,task:4,chatter:['Warna mint paling lucu deh','Aduh kainnya nyangkut lagi','Abis ini ngopi ah…','Kalau butuh baju baru, cek aja!']},
- {name:'Cimol',avatar:3,outfit:2,accessory:0,start:900,end:1260,days:[0,3,6],activeStart:690,activeEnd:1410,ronda:false,title:'Iseng tebak kartu',intro:'Lagi sepi nih di minimarket. Daripada ngantuk, temenin aku main tebak urutan kartu yuk sekali aja!',finish:'Mantap juga ingatanmu! Besok aku bikin yang lebih ngecoh ah.',goal:'Main tebak kartu sama Cimol',reward:30,task:3,chatter:['Sepi nih, pada ke mana ya?','Camilan dingin masih banyak!','Latihan ingatan biar jago remi~','Sore gini enak minum yang seger']},
- {name:'Boba',avatar:4,outfit:4,accessory:0,start:1080,end:1800,days:[1,4,6],activeStart:960,activeEnd:390,ronda:true,title:'Ramein pos ronda',intro:'Sore-sore gini pos masih sepi nih. Main remi satu ronde yuk, biar rame lagi suara kartu di sini!',finish:'Nah gini kan seru, gak sunyi lagi posnya. Kapan-kapan gas lagi!',goal:'Main 1 ronde remi',reward:35,chatter:['Gas remi yuk!','Jangan sampai Ngebom lho ya','Awas Joker ngunci sampah~','Malam ini anginnya adem banget']}
+ {name:'Mochi',avatar:1,outfit:1,accessory:1,start:360,end:720,days:[0,2,4],activeStart:300,activeEnd:1320,ronda:false,title:'Boneka isi catnip',intro:'Aku mau menjahit tikus kain untuk si kecil. Bisa petik dua tangkai catnip?',finish:'Pas untuk isi bonekanya. Terima kasih!',goal:'Bawa 2 catnip',reward:38,chatter:['Catnipnya seger nih~','Pastelnya baru matang!','Nungguin yang mampir…','Catnip di kebun udah tumbuh belum ya?']},
+ {name:'Boba',avatar:4,outfit:3,accessory:2,start:600,end:1020,days:[1,3,5],activeStart:420,activeEnd:1360,ronda:false,title:'Pita untuk adik',intro:'Kain buat pita adikku tercampur. Bantu pilah, yuk!',finish:'Nah gitu dong, rapih lagi! Makasih banget udah bantuin.',goal:'Pilah kain di Butik',reward:25,task:4,chatter:['Warna mint paling lucu deh','Aduh kainnya nyangkut lagi','Abis ini ngopi ah…','Kalau butuh baju baru, cek aja!']},
+ {name:'Cimol',avatar:3,outfit:2,accessory:0,start:900,end:1260,days:[0,3,6],activeStart:690,activeEnd:1410,ronda:false,title:'Iseng tebak kartu',intro:'Temani aku cari pasangan kartu, yuk!',finish:'Mantap juga ingatanmu! Besok aku bikin yang lebih ngecoh ah.',goal:'Main tebak kartu sama Cimol',reward:30,task:3,chatter:['Sepi nih, pada ke mana ya?','Camilan dingin masih banyak!','Latihan ingatan biar jago remi~','Sore gini enak minum yang seger']},
+ {name:'Oyen',avatar:8,outfit:4,accessory:0,start:1080,end:1800,days:[1,4,6],activeStart:960,activeEnd:390,ronda:true,title:'Ramein pos ronda',intro:'Kalau pos sepi, aku suka ketiduran. Temani satu ronde, ya?',finish:'Nah gini kan seru, gak sunyi lagi posnya. Kapan-kapan gas lagi!',goal:'Main 1 ronde remi',reward:35,chatter:['Siapa yang mindahin kentongan?','Jangan sampai Ngebom lho ya','Awas Joker ngunci sampah~','Malam ini anginnya adem banget']}
 ]
 
 export function isResidentActive(i,m=minute()){
@@ -67,26 +56,19 @@ export function isResidentActive(i,m=minute()){
  return isActiveAt(n.activeStart,n.activeEnd,m)
 }
 
-const phaseLabel={
- pagi:'pagi',
- siang:'siang',
- sore:'sore',
- malam:'malam',
- dini_hari:'dini hari'
-}
 
-const placeNames=['Warung','Pos Ronda','Rumahku','Minimarket','Butik','Griya Kayu','Kos Sore','Kafe']
+export const placeNames=['Warung','Pos Ronda','Rumahku','Minimarket','Butik','Griya Perabot','Rumah Teman','Kafe','Kos Sore']
 
 const residentTimeLines=[
  // 0: Mochi
  {
-  pagi:['Pagi! Kopi susu baru diseduh nih~','Udara pagi enak banget ya','Catnip di kebun sudah rimbun.','Sarapan dulu yuk biar semangat'],
-  siang:['Yuk, berteduh di warung.','Aduh terik, adem dulu di dalam','Jam makan siang paling rame nih','Butuh yang dingin-dingin gak?'],
-  sore:['Sore gini enaknya teh hangat','Angin sore mulai masuk nih','Waktunya santai sambil ngemil','Bentaran lagi lampu kampung nyala'],
-  malam:['Malam! Masih ada kopi buat begadang','Suasana malam adem banget','Jangan pulang kemaleman ya','Abis ini beres-beres warung deh'],
+  pagi:['Pagi! Pastelnya masih hangat~','Udara pagi enak banget ya','Catnip di kebun sudah rimbun.','Sarapan dulu yuk biar semangat'],
+  siang:['Yuk, berteduh di warung.','Aduh terik, adem dulu di dalam','Jam makan siang paling rame nih','Mau coba klepon?'],
+  sore:['Sore gini enaknya makan kue lapis','Angin sore mulai masuk nih','Waktunya santai sambil ngemil','Bentaran lagi lampu kampung nyala'],
+  malam:['Malam! Donatnya masih ada nih','Suasana malam adem banget','Jangan pulang kemaleman ya','Abis ini beres-beres warung deh'],
   dini_hari:['Hoam… aku udah istirahat dulu ya','Sudah dini hari, besok pagi lagi~','Zzz… tikus kainku mana…']
  },
- // 1: Oyen
+ // 1: Boba
  {
   pagi:['Pagi! Rak kain baru dirapiin nih','Sinar pagi cocok buat pilih warna','Semangat mulai hari di Butik!','Ada motif baru datang lho'],
   siang:['Siang terik, kain pastel kelihatan adem','Lagi jahit pesanan pita nih','Istirahat sebentar sambil minum','Jangan lupa pakai topi pas jalan'],
@@ -102,22 +84,22 @@ const residentTimeLines=[
   malam:['Malam! Masih jaga kasir sebentar','Mampir buat beli bekal ronda ya','Malam gini camilan gurih laku banget','Habis tutup mau mampir pos ronda ah'],
   dini_hari:['Hoam… sudah mau tutup, waktunya pulang','Dini hari sepi banget, besok lagi ya','Zzz… urutan kartu…']
  },
- // 3: Boba (Ronda)
+ // 3: Oyen (Ronda)
  {
   pagi:['Pagi! Sif ronda baru selesai nih','Matahari udah naik, waktunya rehat','Kampung aman semalaman!'],
   siang:['Hoam… lagi tidur siang abis ronda','Siang gini enaknya rebahan dulu','Nanti sore baru turun lagi ke pos'],
-  sore:['Sore! Bentar lagi siapin pos ronda','Ayo cek kentongan sebelum gelap','Angin sore enak buat main kartu','Gas remi sore-sore yuk!'],
+  sore:['Sore! Bentar lagi siapin pos ronda','Ayo cek kentongan sebelum gelap','Angin sore enak buat main kartu','Kopi dulu sebelum ronda.'],
   malam:['Malam! Pos ronda udah buka nih','Lampu pos terang, kopi panas ready','Jangan sampai Ngebom lho ya!','Awas Joker ngunci sampah~'],
   dini_hari:['Dini hari aman, kentongan siap!','Masih jaga ronda nih, kampung sepi','Angin dini hari dingin, ngopi dulu~','Hanya tim ronda yang masih melek!','Klak… klak… patroli jam segini']
  }
 ]
 
 const residentPlaceLines={
- 0:['Stok jajanan warung lagi komplit nih','Aroma kopi tubruknya mantap ya'],
+ 0:['Stok jajanan warung lagi komplit nih','Wangi pandan dari klepon nih'],
  1:['Pos Ronda paling seru kalau rame','Meja kartu udah siap buat tanding'],
  3:['Minuman dingin di kulkas baru diisi','Rak depan baru aja kurapiin'],
  4:['Warna mint lagi banyak dicari nih','Kain-kain baru udah dijemur'],
- 5:['Perabot kayu baru wangi banget ya','Griya Kayu selalu adem buat mampir'],
+ 5:['Perabot kayu baru wangi banget ya','Griya Perabot selalu adem buat mampir'],
  6:['Rumah teman nyaman banget buat kumpul','Enaknya nongkrong santai di sini'],
  7:['Espresso pagi-pagi mantap banget','Croissant hangat baru keluar oven!'],
  jalan:['Lagi jalan santai lewat kampung nih','Hati-hati di jembatan ya','Kampung Kucing hari ini kelihatan asri!']
@@ -162,8 +144,7 @@ function buildContextLines(i,user,phase){
  if(phase!=='dini_hari'||residents[i]?.ronda){
   if(user.coins>=200)out.push('Wah koinmu banyak banget, traktir dong!')
   else if(user.coins<20)out.push('Lagi hemat koin ya? Cek misi kampung yuk!')
-  if(user.rounds===0)out.push('Pemain baru ya? Yuk mampir Pos Ronda!')
-  else if(user.wins>=5)out.push('Jagoan remi kampung nih, udah '+user.wins+' menang!')
+  if(user.wins>=5)out.push('Jagoan remi kampung nih, udah '+user.wins+' menang!')
  }
  return out
 }
@@ -189,14 +170,14 @@ export function residentChatter(i,t=Date.now()/1000,ctx={}){
 const pairScripts={
  warung:{
   pagi:[
-   ['Pagi! Es kopinya belum keluar ya?','Panas dulu aja, seger kok~'],
+   ['Pagi! Kleponnya sudah ada?','Baru ditaburi kelapa nih~'],
    ['Burung-burung udah rame nih','Tandanya pagi cerah!'],
-   ['Mau sarapan apa hari ini?','Roti hangat sama teh manis deh']
+   ['Mau sarapan apa hari ini?','Pastel sama kue lapis deh']
   ],
   siang:[
    ['Siang terik banget ya hari ini','Teduh juga di sini.'],
-   ['Abis ini mau main remi gak?','Ayok, tunggu agak adem dikit'],
-   ['Duh ngantuk habis makan siang','Ngopi dulu biar melek lagi']
+   ['Kok tumben diem?','Lagi nunggu gorengannya adem.'],
+   ['Duh ngantuk habis makan siang','Bagi donat yuk!']
   ],
   sore:[
    ['Sore adem banget di depan warung','Iya nih, enak buat nongkrong~'],
@@ -204,8 +185,8 @@ const pairScripts={
    ['Nanti malam mau ke Pos Ronda?','Gas, bawa camilan ya']
   ],
   malam:[
-   ['Malam ini rame juga ya di warung','Masih banyak yang cari minum hangat'],
-   ['Udah mulai malam nih, pulang yuk','Bentar lagi, habisin kopi dulu'],
+   ['Malam ini rame juga ya di warung','Banyak yang beli pastel buat ronda'],
+   ['Udah mulai malam nih, pulang yuk','Bentar lagi, habisin klepon dulu'],
    ['Hati-hati kalau lewat jembatan','Siap, jalan pelan-pelan kok']
   ],
   dini_hari:[
@@ -239,14 +220,14 @@ const pairScripts={
  butik:{
   pagi:[
    ['Pagi! Etalase udah rapi nih','Sinar pagi bikin warna baju cerah'],
-   ['Oyen rajin banget ya pagi-pagi','Iya, katanya lagi banyak pesanan']
+   ['Boba rajin banget ya pagi-pagi','Iya, katanya lagi banyak pesanan']
   ],
   siang:[
-   ['Siang gini adem di dekat Griya Kayu','Iya, teduh di bawah pohon'],
-   ['Baju baru Oyen lucu ya','Iya, mau nabung koin juga ah']
+   ['Siang gini adem di dekat Griya Perabot','Iya, teduh di bawah pohon'],
+   ['Baju baru Boba lucu ya','Iya, mau nabung koin juga ah']
   ],
   sore:[
-   ['Sore-sore enak jalan ke Griya Kayu','Gaskeun lihat perabot baru!'],
+   ['Sore-sore enak jalan ke Griya Perabot','Gaskeun lihat perabot baru!'],
    ['Langit oranye bagus banget ya','Cocok buat foto di depan butik']
   ],
   malam:[
@@ -289,7 +270,7 @@ const pairScripts={
   ],
   sore:[
    ['Sore gini pas buat santai','Setuju, cahaya jendelanya bagus'],
-   ['Habis ini mau main remi?','Boleh, nanti ke Pos Ronda ya']
+   ['Kamu pesan apa tadi?','Sama kayak kamu. Kok punyamu lebih enak, ya?']
   ],
   malam:[
    ['Malam di Kafe rasanya hangat ya','Enak buat ngobrol sebelum pulang'],
@@ -330,7 +311,7 @@ const pairScripts={
   ],
   sore:[
    ['Siap-siap ronde pertama sore ini?','Ayok, kocok kartunya!'],
-   ['Boba bentar lagi datang kayaknya','Mantap, makin seru nih']
+   ['Oyen bentar lagi datang kayaknya','Mantap, makin seru nih']
   ],
   malam:[
    ['Siapa yang udah Ceki nih?','Jangan lupa umumkan ya!'],
@@ -391,121 +372,248 @@ export function windowFor(n,t=now()){
  }
  return {start:open?candStart:next,end:open?candEnd:next+n.end-n.start,open,next}
 }
+// Shop activities are separate from quests offered by a resident.
+export function residentMission(i,site,user,t=now()){
+ const w=windowFor(residents[i],t),q=user.quests?.[i]
+ return w.open&&routine(i,t).inside===site&&isShopOpen(site,t)&&!(q?.start===w.start&&q.done)
+}
+export function stationMission(site,user){
+ return [0,4,5,7].includes(site)&&isShopOpen(site)&&!(user.cool?.[site]>Date.now())
+}
 export function light(){
  const h=minute()/60
- return {dark:Math.max(0,Math.min(1,(Math.abs(h-12)-5)/2)),warm:Math.max(0,1-Math.abs(Math.abs(h-12)-6))}
+ const ramp=(a,b)=>{const u=Math.max(0,Math.min(1,(h-a)/(b-a)));return u*u*(3-2*u)}
+ const morning=ramp(5,6.5)*(1-ramp(7,10.5))
+ const sunset=ramp(15,17.5)*(1-ramp(17.7,19))
+ return {morning,sunset,dark:1-ramp(5,6.8)+ramp(17.6,19.25),warm:morning+sunset}
 }
-const chats=[
- ['Anak kucing yang suka tidur di keranjang kopi itu enaknya dikasih nama apa?',
-  ['Kopi aja!','Kopi! Coba nanti kupanggil pas dia bangun.'],['Gimana kalau Bantal?','Hahaha, cocok! Dia suka tidur di atas kepalaku.']],
- ['Aku mau bikin pita dua warna. Mint cocoknya sama apa?',
-  ['Kuning muda, biar cerah.','Kayak es lemon pakai daun mint, ya? Aku suka!'],['Putih aja, biar lembut.','Eh, aku masih punya renda putih. Pas banget!']],
- ['Kalau ada es krim baru di minimarket, kamu mau rasa apa?',
-  ['Mangga yang agak asam!','Aku juga suka mangga! Apalagi kalau ada potongan buahnya.'],['Cokelat dobel, dong.','Sama! Aku selalu makan bagian cokelatnya duluan.']],
- ['Kalau lagi ronda terus ngantuk, biasanya kamu ngapain?',
-  ['Jalan keliling sebentar.','Boleh juga. Sekalian aku cek lampu gang sebelah.'],['Nyanyi pelan-pelan.','Aku pernah coba. Oyen malah ikut nyanyi dari jendela!']]
+// Stable rival IDs. Each reply contains player, NPC, optional follow-up and answer.
+const topics=[
+ ["Anak kucing yang tidur di keranjang kopi itu belum punya nama, lho.",["Kopi aja, Chi.","Aku juga kepikiran itu. Coba nanti aku panggil.","Kalau dia cuek?","Goyangin stoples dulu. Pasti nengok."],["Gimana kalau Bantal?","Cocok sih. Tiap malam kepalaku dia pakai buat bantal.","Kamu bisa tidur?","Bisa. Cuma kalau mau miring mesti izin dulu."]],
+ ["Aku lagi bikin pita buat adikku. Sebelahnya mint, sebelahnya apa, ya?",["Kuning muda.","Eh, iya. Kayak es lemon pakai daun mint.","Mau aku pegangin?","Boleh. Tarik dikit biar aku bisa ukur."],["Putih aja.","Ada sisa renda putih tuh. Pas ukurannya.","Adikmu suka renda?","Suka. Tirai di rumah aja pernah dia jadiin rok."]],
+ ["Aku mau usul rasa es krim baru buat minimarket. Kamu mau rasa apa?",["Mangga yang asem.","Yang masih ada potongan mangganya, ya?","Pakai sambal dikit.","Lho, kok jadi rujak?"],["Cokelat dobel.","Nah, ini. Luar dalam cokelat.","Nggak enek, Mol?","Makanya beli satu dulu. Kita bagi dua."]],
+ ["Aku kalau ronda bareng Bubu bisa melek semalaman. Begitu sendirian, langsung ngantuk.",["Coba jalan keliling.","Boleh juga. Sekalian lihat lampu gang yang suka kedip itu.","Mau ditemenin?","Boleh. Nanti kalau aku mulai nguap, kita jalan."],["Nyanyi pelan aja.","Pernah. Boba malah nyaut dari jendela.","Nyanyi juga?","Iya. Aku baru mau masuk reff, dia udah duluan."]],
+ ["Eh, gulanya masih nempel di kumisku, nggak?",["Dikit, sebelah kiri.","Yang ini? Dari tadi aku lap yang kanan.","Nah, udah bersih.","Makasih. Tadi malu mau nyapa orang."],["Habis makan donat?","Kelihatan banget, ya? Padahal makannya pelan-pelan.","Enak nggak?","Enak. Masih anget pas aku beli."]],
+ ["Tadi aku sama Cemong balapan sampai jembatan. Dia minta ulang.",["Kamu menang, ya?","Katanya aku duluan lari. Padahal dia sendiri yang bilang mulai.","Persisnya bilang apa?","“Nanti kalau aku bilang mulai…” Oh."],["Ulang aja, Mil.","Nanti deh. Napasku belum balik.","Capek juga ternyata.","Jangan bilang Cemong, ya."]],
+ ["Tadi ada bunyi di atas genteng. Pelan, terus berhenti pas aku nengok.",["Mungkin ranting.","Bisa jadi. Pohon sebelah udah sampai atap.","Besok coba lihat.","Iya, kalau udah terang baru kelihatan."],["Aku tadi lewat situ.","Ya ampun. Aku sampai matiin radio biar kedengeran.","Kaget, ya?","Dikit. Lain kali lewat pintu aja, deh."]],
+ ["Kalau tinggal satu kartu, aku suka dudukin ekorku sendiri.",["Kok gitu?","Kalau lagi seneng, ekorku goyang. Oyen hafal.","Terus berhasil?","Sekarang dia malah ngelihatin cara dudukku."],["Nggak kesemutan?","Banget. Pernah pas berdiri aku hampir jatuh.","Oyen lihat?","Dia yang bantuin aku bangun."]],
+ ["Satu kartu di dekku punggungnya lebih pudar. Coba tebak yang mana.",["As hati?","Enam keriting. Aku baru sadar pas lagi beresin.","Masih dipakai?","Buat latihan ngocok aja."],["Kok bisa tahu?","Aku jejerin semuanya dekat jendela. Kelihatan bedanya.","Satu-satu, Ko?","Iya. Sekalian ngitung, takut ada yang kurang."]],
+ ["Eh, kamu tadi lihat ada yang nyari uang receh? Aku nemu satu.",["Di mana?","Dekat pos, pas di bawah bangku.","Titip Oyen aja.","Iya, biasanya kalau ada yang hilang pada nanya ke dia."],["Coba lihat.","Nih. Pinggirnya ada bekas cat merah.","Punyaku polos.","Oke, aku tanyain yang lain dulu."]],
+ ["Aku paling suka duduk dekat pintu bus. Begitu berhenti, tinggal turun.",["Kalau penuh gimana?","Ya berdiri. Kemarin malah kebagian megangin belanjaan orang.","Banyak?","Dua kantong. Satu isinya semangka."],["Aku pilih jendela.","Enak sih kalau nggak ketiduran.","Pernah kelewatan?","Dua halte. Pulangnya jalan kaki."]],
+ ["Oyen ngajarin aku ngocok kartu. Sekarang udah nggak berantakan lagi.",["Coba lihat.","Sebentar, aku cari tempat yang agak luas.","Katanya udah bisa?","Iya, kalau pelan-pelan."],["Berapa lama belajarnya?","Dari kemarin. Yang lama tuh mungutin kartunya.","Ada yang hilang?","Tadi ketemu satu di sandal Oyen."]],
+ ["Lulu nitip sarapan. Katanya terserah, tapi bubur nggak mau, roti juga nggak.",["Nasi uduk, Cil.","Nah, iya. Dia suka bawang gorengnya.","Minta tambah aja.","Biasanya dia ngambil punyaku juga."],["Tanya lagi aja.","Udah. Sekarang jawabnya “apa aja”.","Sama aja dong.","Makanya aku masih di sini."]],
+ ["Kalau Ucil bilang mau ke pasar sebentar, aku udah tahu bakal lama.",["Suka nawar, ya?","Dia kenal semua yang jualan. Baru masuk aja udah ditanya kabar.","Kamu nungguin?","Aku tinggal belanja. Pas balik dia masih di situ."],["Kamu juga suka ngobrol.","Iya sih. Kemarin malah dia yang nyariin aku.","Lagi di mana?","Di tukang buah, lihat foto cucunya."]],
+ ["Kumisku miring sebelah, ya? Tadi ketiduran nempel tembok.",["Dikit. Sini aku rapihin.","Pelan-pelan, geli.","Udah, coba lihat.","Nah, mendingan. Makasih, ya."],["Biarin aja, Hu.","Kumis pasti komen kalau lihat.","Dia udah lihat?","Udah. Dia cuma senyum. Itu yang bikin curiga."]],
+ ["Tahu tadi nanya jalan pintas. Padahal jalan biasa juga paling beda dua menit.",["Kamu kasih tahu?","Iya. Aku lewat jalan biasa, sampai duluan.","Kok bisa?","Dia berhenti buat ngelus anak kucing."],["Aku juga mau tahu.","Lewat gang sempit dekat warung. Ujungnya ada pagar.","Bisa lewat situ?","Bisa, asal nggak bawa banyak barang."]],
+ ["Bolu minta bantu pilih warna cangkir buat kafe. Aku malah suka dua-duanya.",["Yang hijau aja.","Aku juga lebih suka itu. Tapi katanya aku selalu milih hijau.","Mentang-mentang Pandan?","Nah, kamu juga mikir gitu, kan?"],["Satunya warna apa?","Biru muda. Bagus kalau isinya teh.","Ambil dua-duanya.","Boleh juga. Nanti tinggal pilih mau pakai yang mana."]],
+ ["Kuenya tinggal sepotong. Kamu masih mau?",["Bagi dua, yuk.","Aku potong, kamu pilih dulu.","Yang kecil aja.","Yang kecil itu cokelatnya lebih banyak, lho."],["Buat kamu aja.","Beneran? Aku dari tadi ngincer bagian pinggirnya.","Yang agak gosong itu?","Iya, renyah. Tengahnya malah biasa aja."]],
+ ["Tadi di hulu ada ikan gede banget. Madu sampai manggil aku dua kali.",["Segede apa, Tan?","Hampir sepanjang lenganku. Sama ekornya, sih.","Sempat dapet?","Baru mau lempar kail, udah pergi."],["Madu juga lihat?","Dia yang lihat duluan. Aku lagi sibuk ngelepas benang kusut.","Kusut kenapa?","Nyantol di kumisku. Jangan ketawa."]],
+ ["Aku kalau bikin teh suka lupa udah masukin madu apa belum.",["Dicicip dulu aja.","Tadi aku cicip, manis banget. Kayaknya udah dua kali.","Tambah air dikit.","Iya, sekalian jadi dua gelas. Mau?"],["Aku juga gitu.","Kamu biasanya gimana?","Sendoknya aku keluarin.","Oh iya, jadi kalau masih di dalam berarti belum, ya?"]],
+ ["Kata Ceri, aku kalau mancing sabar banget. Padahal seringnya ketiduran.",["Kalau umpannya dimakan?","Makanya kupasang lonceng kecil.","Kedengeran?","Kata Ceri sih kenceng. Aku tahunya dia yang bangunin."],["Ceri nggak ikut mancing?","Dia lebih suka duduk sambil nyanyi.","Ikannya nggak kabur?","Kalau aku bilang gitu, nanti dia ngambek."]],
+ ["Tadi di kafe aku nyanyi pelan banget. Kok ada yang ikut nyambung, ya?",["Lagu apa, Cer?","Itu lho, yang sering diputar di warung. Aku cuma hafal awalnya.","Terus gimana?","Aku diem. Dia yang nyelesaiin lagunya."],["Aku tadi yang nyambung.","Pantes kayak kenal suaranya.","Kedengeran jelas?","Jelas. Bagian yang salah juga."]],
+ ["Pita tadi ketawa pas aku keluar dapur. Masih ada tepung di mukaku, ya?",["Di alis, Bu.","Pantes. Tadi aku cuma cuci pipi.","Lagi bikin apa?","Roti. Baru ngaduk aja tepungnya udah ke mana-mana."],["Coba ngaca.","Lho, alisku putih sebelah.","Sebelahnya sekalian?","Nanti Pita malah manggil aku Kakek."]],
+ ["Aku mau kasih Abu hadiah. Kalau aku tanya dia pengin apa, ketahuan nggak?",["Pasti. Mau kasih apa?","Celemek. Tiap bikin roti, bajunya penuh tepung.","Bikin sendiri aja.","Iya, sekalian aku tambahin saku buat resep."],["Pura-pura minta saran.","Bilangnya buat siapa, dong?","Buat teman yang suka masak.","Dia pasti langsung bilang, “Oh, kayak aku?”"]]
 ]
-export function stories({user,save,show,btn,msg,world,dlg,refresh,onTask,onPlayBoba}){
+// Indexed by the stable resident IDs in rivals.js.
+const everyday=[
+ ['Aku nemu satu kaus kaki kecil di keranjang. Sebelahnya ke mana, ya?', ['Cek kolong kasur.', 'Di sana adanya tiga. Motifnya beda semua.'], ['Bikin boneka aja.', 'Tinggal tambah dua kuping kecil. Kamu mau satu?']],
+ ['Jangan ketawa, ya. Aku tadi keluar pakai baju kebalik.', ['Kok baru sadar?', 'Mau ambil koin, sakunya di dalam.'], ['Bilang aja model baru.', 'Nah! Besok kamu pakai juga, ya.']],
+ ['Tutup mata dulu. Coba tebak aku bawa berapa permen.', ['Tiga!', 'Tadi iya. Satu udah kumakan sambil nunggu jawabanmu.'], ['Nol.','Kok tahu? Bungkusnya masih bunyi, lho.']],
+ ['Ada yang bilang tiap malam kedengeran suara gergaji dari pos.', ['Lagi ada renovasi?', 'Aku juga mikir gitu. Terus Bubu muter rekaman aku ngorok.'], ['Kamu ngorok, Yen?', 'Pelan-pelan dong. Aku masih punya wibawa di sini.']],
+ ['Bisa lihat pipiku sebentar? Ada noda lagi, ya?', ['Sebelah kiri.', 'Oh, yang itu dari lahir. Coba sebelahnya.'], ['Habis makan apa?', 'Donat gula. Mestinya tadi aku pilih yang bolongnya gede.']],
+ ['Aku bisa sampai jembatan dalam sepuluh lompatan.', ['Pernah dihitung?', 'Sembilan setengah. Sisanya kepleset.'], ['Kalau sambil mundur?', 'Wah. Tolong awasin kalau ada sepeda, ya.']],
+ ['Aku kalau pergi suka balik lagi buat cek pintu.', ['Takut lupa ngunci?', 'Iya. Padahal kuncinya kugenggam sampai berbekas.'], ['Coba difoto.', 'Boleh juga. Asal aku ingat itu foto hari apa.']],
+ ['Aku punya bantal cadangan. Sengaja nggak pernah kupakai.', ['Buat tamu?', 'Buat meluk kalau bantal utamaku dipinjam tamu.'], ['Kok disayang banget?', 'Isinya bulu dari sisirku sendiri. Lama ngumpulinnya.']],
+ ['Garis di ekorku ada tujuh. Kemarin kuhitung delapan.', ['Coba hitung lagi.', 'Satu, dua… eh, ujungnya jangan digelitik.'], ['Yang satu kotoran?', 'Masuk akal. Kemarin aku duduk di atas koran basah.']],
+ ['Tutup botol bekas jangan dibuang dulu, ya.', ['Buat apa?', 'Roda mobil-mobilan. Tinggal kurang satu yang merah.'], ['Kalau tutup stoples?', 'Wah, bisa bikin traktor sekalian.']],
+ ['Aku pernah nyebrang sungai lewat batang pohon.', ['Nggak takut jatuh?', 'Takut. Makanya aku merangkak. Tolong rahasiakan bagian itu.'], ['Baliknya lewat mana?', 'Jembatan. Sekali aja cukup.']],
+ ['Aku baru belajar bersiul. Dengerin, ya. Ffff…', ['Coba lagi.', 'Fiiit! Eh, itu aku apa burung?'], ['Bibirnya dimajuin.', 'Segini? Aduh, kumisku malah masuk mulut.']],
+ ['Kalau Lulu bilang aku nyasar, jangan percaya.', ['Terus kenapa?', 'Aku hafal jalan pulang. Cuma lupa tadi mau ke mana.'], ['Lulu juga nyasar?', 'Dia sih ngikutin aku dari tadi.']],
+ ['Ucil selalu bilang cuma mau lihat-lihat. Aku bawa tas ekstra sekarang.', ['Sering belanja?', 'Kemarin pulang bawa semangka. Digelindingin.'], ['Tasnya muat?', 'Kalau nggak muat, Ucil yang gendong.']],
+ ['Aku latihan berdiri diam biar burung mau hinggap.', ['Berhasil?', 'Pernah. Terus aku bersin.'], ['Kok ekormu gerak?', 'Ssst. Dia belum diajak kompromi.']],
+ ['Kumis sebelah kanan ini bisa buat ngukur celah pagar.', ['Kalau muat?', 'Kepalaku bisa lewat. Perut beda urusan.'], ['Sebelah kiri?', 'Itu khusus buat ngetes kuah masih panas apa nggak.']],
+ ['Aku simpan daun pandan di tas. Coba cium.', ['Wangi banget.', 'Iya, kan? Sekarang saputanganku wangi bubur sumsum.'], ['Kok bau ikan?', 'Aduh, bekal kemarin!']],
+ ['Aku baru belajar bikin bolu gulung.', ['Bisa digulung?', 'Bisa. Pas kulepas, dia lurus lagi.'], ['Boleh icip?', 'Boleh. Yang retak dulu, ya. Yang bagus mau kufoto.']],
+ ['Madu bilang aku kalau cerita soal ikan suka berlebihan.', ['Memangnya segede apa?', 'Sebantal. Bantal kecil. Ya, bantalan jarum.'], ['Ada fotonya?', 'Ada foto airnya. Ikannya keburu nyelam.']],
+ ['Aku suka bawa dua sendok kalau bepergian.', ['Buat teman?', 'Iya. Siapa tahu ada yang mau berbagi puding.'], ['Kalau pergi sendiri?', 'Yang satu buat ngorek madu di dasar stoples.']],
+ ['Aku pasang lonceng kecil di ujung pancing.', ['Biar bisa tidur?', 'Hehe. Ketahuan juga.'], ['Kalau kena angin?', 'Kemarin aku bangun sebelas kali.']],
+ ['Aku bisa niruin suara tiga burung.', ['Coba satu.', 'Kuk… eh, tunggu. Itu suara perutku.'], ['Belajar di mana?', 'Di pinggir sungai. Piko sampai pindah tempat mancing.']],
+ ['Kalau tepung nempel di bulu abu-abu, kelihatan banget, ya?', ['Mau bikin apa?', 'Roti. Baru buka bungkusnya aja aku udah kayak kakek-kakek.'], ['Coba kibas.', 'Mundur dulu. Kemarin Pita ikut putih.']],
+ ['Aku paling lama kalau bungkus kado. Pita simpulnya harus pas.', ['Biar cantik?', 'Biar narik ujungnya sekali aja langsung terbuka.'], ['Kalau kusut?', 'Itu dia. Kemarin aku sendiri yang harus buka pakai gunting.']]
+]
+// The next encounter can pick up the player's suggestion from the previous one.
+const callbacks=[
+ [
+  ['Si Kopi udah hafal namanya! Tadi kupanggil, kupingnya gerak.', ['Terus dia bangun?', 'Nggak. Tapi sekarang aku tahu dia pura-pura tidur.'], ['Coba panggil lagi.', 'Nanti aja. Akhirnya dia tidur di keranjang, kepalaku bebas.']],
+  ['Nama Bantal usulanmu itu bikin aku panik semalam.', ['Lho, kenapa?', 'Ibu teriak mau jemur Bantal. Ternyata yang beneran bantal.'], ['Ganti nama lagi?', 'Jangan. Dia udah nengok kalau dipanggil.']]
+ ],
+ [
+  ['Aku coba saranmu, pita mint sama kuning. Adikku langsung minta dua.', ['Buat kuncir dua?', 'Satu buat dia, satu buat ekorku. Katanya biar kembar.'], ['Kuningnya cocok?', 'Cocok banget. Kayak es lemon yang kita omongin.']],
+  ['Renda putih buat pita mint itu akhirnya kepakai.', ['Adikmu suka?', 'Suka. Sampai mandi pun pitanya dititipin ke aku.'], ['Masih ada sisa?', 'Ada sedikit. Pas buat dasi kupu-kupu bonekanya.']]
+ ],
+ [
+  ['Gara-gara kamu bilang mangga, aku coba bekukan mangga sendiri.', ['Enak?', 'Enak. Cuma sendokku bengkok.'], ['Dikupas dulu, kan?', 'Nah, itu yang kelupaan.']],
+  ['Aku coba bikin es cokelat dobel pilihanmu.', ['Pakai dua batang?', 'Dua batang buat esnya. Satu buat yang bikin.'], ['Boleh icip?', 'Tinggal stiknya. Itu juga udah kujilat.']]
+ ],
+ [
+  ['Aku coba jalan keliling biar nggak ngantuk. Baru lewat satu gang, Bubu udah ngikut.', ['Mau ikut ronda?', 'Kirain begitu. Ternyata dia kira aku mau beli makan.'], ['Masih ngantuk?', 'Nggak. Bubu cerita terus sepanjang jalan.']],
+  ['Aku coba nyanyi pelan. Baru dua baris, jendela Boba kebuka lagi.', ['Ikut nyanyi lagi?', 'Kali ini dia bawa tamborin.'], ['Disuruh diam?', 'Lebih parah. Disuruh naik setengah nada.']]
+ ]
+]
+const rainyTopics=[
+ ['Aduh, jemuranku. Tadi udah hampir kering.', ['Nggak ada yang angkat?', 'Mudah-mudahan. Tadi aku udah nitip sama Boba.'], ['Banyak, Chi?', 'Cuma satu. Tapi itu celemek yang mau kupakai besok.']],
+ ['Kalau hujan gini, kain yang baru dicuci susah keringnya.', ['Pakai kipas aja.', 'Udah. Sekarang seisi rumah bau pewangi.'], ['Pesanannya banyak?', 'Tinggal satu rok. Untung baru diambil lusa.']],
+ ['Aneh, ya. Lagi hujan gini aku malah pengin es krim.', ['Rasa apa, Mol?', 'Cokelat. Tapi kalau kamu mau mangga, kita bisa tukeran dikit.'], ['Aku pengin yang anget.', 'Roti bakar? Es krimnya taruh di atasnya aja.']],
+ ['Tadi hujannya sempat pelan, kan? Aku baru mau jalan, eh, deres lagi.', ['Tunggu reda aja, Yen.', 'Iya, nanggung. Ujung ekorku aja belum kering.'], ['Nggak bawa payung?', 'Bawa. Cuma kalau ada motor lewat, kena cipratan juga.']]
+]
+const localTopics={
+ rain:['Dengar, deh. Hujan di atas seng bunyinya kayak apa?', ['Kayak orang goreng ikan.', 'Pantas dari tadi aku lapar.'], ['Kayak tepuk tangan.', 'Coba aku membungkuk dulu. Makasih, makasih!']],
+ catnip:['Eh, dari tasmu kecium bau catnip. Si kecil kalau nyium itu langsung guling-guling.', ['Suka banget, ya?', 'Iya. Habis itu minta dielus sampai tidur.'], ['Kamu juga suka?', 'Aku? Sedikit. Boleh cium sekali lagi?']],
+ warung:['Pastel yang pinggirnya paling tebal itu buatku.', ['Suka yang renyah?', 'Iya. Dulu Ibu suka nyisihin pinggirannya buat aku.'], ['Isinya apa?', 'Wortel sama telur. Yang ini telurnya sengaja kubanyakin.']],
+ boutique:['Aku baru sadar, semua baju yang kupajang ada warna mintnya.', ['Termasuk yang hitam?', 'Coba intip bagian dalam kerahnya.'], ['Ganti warna, yuk.', 'Oke. Hijau muda agak kebiruan gimana? Eh, mint lagi.']],
+ shop:['Ada yang tiap hari beli es krim jam empat. Tebak siapa.', ['Kamu sendiri?', 'Kok langsung ketebak, sih?'], ['Boba?', 'Boba cuma nitip. Yang beli tetap aku.']],
+ late:['Ssst. Tadi ada yang jawab pas aku mukul kentongan.', ['Dari pos sebelah?', 'Dari perutku. Lupa makan malam.'], ['Berapa kali?', 'Dua. Terus bunyi panjang. Kayaknya aku perlu sarapan lebih awal.']],
+ cafe:['Aku niatnya cuma mau ngopi. Terus kecium bau roti panggang.', ['Pesan satu aja.', 'Kalau dibagi dua masih bisa dibilang cuma ngopi, kan?'], ['Coba tutup hidung.', 'Percuma. Kebayang menteganya meleleh.']],
+ post:['Aku baru tahu kenapa bangku pos yang ujung itu selalu kosong.', ['Ada yang punya?', 'Iya. Semut satu keluarga.'], ['Kakinya goyang?', 'Nggak. Tapi kalau duduk di situ pasti kebagian nyapu.']]
+}
+export function conversation({show,avatar=()=>'',user},npc,lines,choices,note=''){
+ const bubbles=lines.map(([mine,text])=>'<div class="bubbleRow'+(mine?' mine':'')+'">'+avatar(mine?user.avatar:npc.avatar)+'<div class="speech"><span class="speaker">'+(mine?'Kamu':npc.name)+'</span>'+text+'</div></div>').join('')
+ show(npc.name,'<div class="thread" role="log">'+bubbles+'</div>'+note+'<div class="answers">'+choices+'</div>','conversation')
+}
+export function stories({rain=rainAt,location=()=>-1,avatar,rivals=[],effect=()=>{},user,save,show,btn,msg,world,dlg,refresh,onTask,onPlayOyen}){
  user.quests??={}
  const count=n=>n.task?user.cool[n.task]||0:user.rounds
- function warning(target){
-  const lost=residents.filter((n,i)=>{
-   const q=user.quests[i],w=windowFor(n)
-   return w.open&&q?.start===w.start&&!q.done&&target>=w.end
-  })
-  return (shared()?'<p>Menunggu akan mengaktifkan jam pribadi.</p>':'')+(lost.length?'<p role="alert">Misi yang akan berakhir sebelum kamu tiba: '+lost.map(n=>n.name+' ('+n.title+')').join(', ')+'. Hadiah yang belum diambil akan hangus.</p>':'')
- }
- function greeting(i){
-  const p=timePhase(minute()),n=residents[i],name=user.name||'teman'
-  if(p==='dini_hari')return n.ronda?'Halo '+name+', masih melek jam segini? Aman kok, aku lagi jaga ronda.':'Hoam… halo '+name+', udah dini hari nih. Aku mau istirahat sebentar ya.'
-  const greet={pagi:'Selamat pagi',siang:'Selamat siang',sore:'Selamat sore',malam:'Selamat malam'}[p]
-  const recent=user.lastMatch&&Date.now()-user.lastMatch.at<15*60*1000?user.lastMatch:null
-  if(recent?.champ)return greet+', '+name+'! Selamat ya barusan jadi juara satu!'
-  if(recent?.won)return greet+', '+name+'! Keren tadi menang ronde '+recent.round+'!'
-  if(recent?.bust)return greet+', '+name+'! Tadi sempat Ngebom ya? Santai, next ronde pasti rapi.'
-  return greet+', '+name+'! '+['Catnip di kebun sudah harum, lho.','Eh, pitaku nyangkut di ekor lagi!','Aku baru selesai menata rak camilan.','Angin di pos ronda adem banget.'][i]
- }
- function talk(i){
+ function mission(i){
   const n=residents[i],win=windowFor(n),q=user.quests[i],active=q?.start===win.start
-  const isAct=isResidentActive(i)
   const ready=i===0?user.fruit>=2:count(n)>q?.before
-  let content='<p><small>'+greeting(i)+'</small></p>'
-  if(!win.open)content+='<p>Misi aktif tiap '+formatDays(n.days)+' jam '+clock(n.start)+'–'+clock(n.end)+' ya! ('+(isAct?(n.ronda?'Sedang ronda':'Sedang beraktivitas'):'Sedang istirahat')+')</p>'+btn('journal','Lihat jadwal','wide')
-  else if(active&&q.done)content+='<p>'+n.finish+'</p>'
+  const lines=[]
+  let note='',choices=''
+  if(!win.open){
+   note='<div class="questSlip">'+n.title+' - '+formatDays(n.days)+' - '+clock(n.start)+'–'+clock(n.end)+'</div>'
+   choices=btn('journal','Jadwal misi')
+  }else if(active&&q.done)lines.push([false,n.finish])
   else{
-   const label=['Aku carikan catnip','Pilah kain di butik','Main tebak kartu di minimarket','Main remi sekarang'][i]
+   const label=['Aku carikan','Ayo, kita pilah','Yuk, tebak kartu',canChallenge(user,3)?'Main remi dengan Oyen':'Main remi dengan bot'][i]
    const tipKey='missionTutorial:'+user.playerId
    if(!user.questsDone&&!localStorage.getItem(tipKey)){
-    content='<div class="lessonNote"><b>! &nbsp; MISI PERTAMAMU</b><p>Tanda seru di nama kucing berarti ada misi. '+(active?'':'Ketuk <strong>'+label+'</strong> untuk menerima misi. ')+'Selesaikan sebelum jam yang tertera, lalu temui '+n.name+' lagi untuk mengambil koin. Ketuk jam kampung untuk melihat jadwal warga.</p></div>'+content
+    note='<small><b>MISI PERTAMAMU</b> - Temui '+n.name+' lagi untuk mengambil hadiah.</small>'
     localStorage.setItem(tipKey,'1')
    }
-   if(!active)content+='<p>'+n.intro+'</p>'
-   content+='<p class="balance">'+n.goal+' (+'+n.reward+' koin)</p><p>Sebelum '+clock(n.end)+' ('+(win.end-now())+' menit kampung lagi)</p>'
-   if(!active)content+=btn('accept'+i,label,'primary wide')
-   else if(ready)content+=btn('claim'+i,i===0?'Serahkan catnip':'Ambil hadiah','primary wide')
-   else if(i!==0)content+=btn(i===3?'playBoba':'accept'+i,label,'primary wide')
+   lines.push([false,!active?n.intro:ready?'Sudah selesai? Sini, ada hadiah buatmu.':i===0?'Aku masih butuh dua tangkai catnip.':n.intro])
+   note='<div class="questSlip"><b>'+n.goal+' (+'+n.reward+' koin)</b><br>Sebelum '+clock(n.end)+' ('+(win.end-now())+' menit kampung lagi)'+note+'</div>'
+   if(active&&ready)choices=btn('claim'+i,i===0?'Ini catnipnya':'Ambil hadiah','primary')
+   else if(!active||i!==0)choices=btn(active&&i===3?'playOyen':'accept'+i,label,'primary')
   }
-  content+=btn('chat'+i,'Ngobrol santai','wide')
-  show(n.name+': '+n.title,content)
+  choices+=btn('talk'+i,'Kembali ngobrol')
+  conversation({show,avatar,user},n,lines,choices,note)
+ }
+
+ const history=new Map(),pending=new Map()
+ function opening(i,switching){
+  const site=location(),m=minute()
+  const context=i===0&&user.fruit>=2?'catnip':
+   i===0&&site===0?'warung':i===1&&site===4?'boutique':i===2&&site===3?'shop':
+   i===3&&timePhase(m)==='dini_hari'?'late':
+   i===4&&rain()>0?'rain':site===7&&[5,11,17].includes(i)?'cafe':
+   site===1&&[7,9,12].includes(i)?'post':null
+  const key=user.playerId+':'+i
+  const recent=history.get(key)||[]
+  const pair=(dayIndex()+i+Math.floor(m/360))%2?[topics[i],everyday[i]]:[everyday[i],topics[i]]
+  const next=!switching&&pending.get(key)
+  if(next)pending.delete(key)
+  const weatherTopic=rainyTopics[i]&&rain()>0?rainyTopics[i]:null
+  const pool=[next,localTopics[context],weatherTopic,...pair].filter(Boolean)
+  const topic=pool.find(t=>!recent.includes(t))||pool.find(t=>t!==recent[0])
+  history.set(key,[topic,recent[0]])
+  return topic
+ }
+ let current
+ function chat(i,pick,continued=false,switching=false){
+  const n=residents[i]||rivals[i]
+  if(!n||!topics[i])return
+  if(!pick)current={i,topic:opening(i,switching)}
+  if(current?.i!==i)return
+  const {topic}=current
+  const lines=[[false,topic[0]]]
+  if(pick){
+   lines.push([true,topic[pick][0]],[false,topic[pick][1]])
+   if(!continued&&topic===topics[i]&&callbacks[i])pending.set(user.playerId+':'+i,callbacks[i][pick-1])
+  }
+  const follow=topic[pick]?.length===4?topic[pick].slice(2):null
+  if(continued&&follow)lines.push([true,follow[0]],[false,follow[1]])
+  let choices=pick?(follow&&!continued?btn('continueChat'+i+pick,follow[0],'primary'):'')+
+   btn('nextTopic'+i,'Ganti topik')+btn('x','Sampai nanti!'):
+   btn('reply'+i+'1',topic[1][0])+btn('reply'+i+'2',topic[2][0])
+  let menu=''
+  if(i<4){
+   const w=windowFor(n),q=user.quests[i],active=q?.start===w.start
+   if(w.open&&!(active&&q.done)){
+    const ready=active&&(i===0?user.fruit>=2:count(n)>q.before)
+    menu+=ready?btn('claim'+i,i===0?'Serahkan catnip':'Ambil hadiah','primary'):btn('mission'+i,active?'Cek misi':'Lihat misi')
+   }else if(!w.open)menu+=btn('journal','Jadwal misi')
+  }
+  if(canChallenge(user,i))menu+=btn('duel'+i,'Main remi')
+  if(menu)choices+='<div class="chatMenu">'+menu+'</div>'
+  conversation({show,avatar,user},n,lines,choices)
+  const thread=dlg?.querySelector?.(".thread")
+  if(thread)thread.scrollTop=thread.scrollHeight
  }
  return function handle(a){
-  if(a==='syncVillage'){
-   const target=Math.floor(villageTime())
-   show('Ikuti jam bersama?', '<p>'+dayName(target)+' '+clock(target%1440)+'. Jadwal toko dan warga akan sama dengan pemain lain yang memakai jam bersama.</p>'+warning(target)+btn('confirmVillage','Ikuti jam bersama','primary wide')+btn('x','Batal','wide'))
-  }else if(a==='confirmVillage'){
-   localStorage.setItem('clockMode','shared')
-   dlg.close();msg('Jam bersama aktif')
-  }else if(/^shop(Wait|Skip)[03457]$/.test(a)){
-   const i=Number(a.at(-1)),h=shopHours[i],delta=(h.open-minute()+1440)%1440
-   if(!isShopOpen(i)&&a.startsWith('shopWait')){
-    show(placeNames[i]+' sedang tutup','<p>Buka '+clock(h.open)+'–'+clock(h.close)+'. Sekitar '+delta+' detik lagi.</p>'+warning(now()+delta)+btn('shopSkip'+i,'Tunggu sampai buka','primary wide')+btn('x','Kembali','wide'))
+  if(/^shopWait[03457]$/.test(a)){
+   const i=Number(a.at(-1)),h=shopHours[i]
+   if(!isShopOpen(i)){
+    show(placeNames[i]+' sedang tutup','<p>Buka '+clock(h.open)+'–'+clock(h.close)+'.</p>'+btn('x','Kembali','primary wide'))
    }else{
-    if(!isShopOpen(i))advanceTo(now()+delta)
     dlg.close();world().go(i)
    }
-  }else if(a==='journal'){
-   const m=minute()
-   const residentList=residents.map((n,i)=>{
-    const w=windowFor(n),q=user.quests[i],act=isResidentActive(i,m)
-    const badge=act?(n.ronda?'Ronda':'Aktif'):'Istirahat'
-    const p=routine(i)
-    return '<div><b>'+n.name+' '+badge+' ('+clock(n.activeStart)+'–'+clock(n.activeEnd)+')</b><small>'+(p.inside==null?'Jalan ke '+placeNames[p.to]:placeNames[p.inside])+', Misi '+formatDays(n.days)+' '+clock(n.start)+'–'+clock(n.end)+', '+(w.open&&q?.start===w.start?q.done?'Berhasil!':n.goal:n.title)+'</small>'+btn(w.open?'meet'+i:'wait'+i,w.open?'Samperin':'Tunggu',w.open?'primary':'')+'</div>'
-   }).join('')
-   const shopList=Object.entries(shopHours).map(([idx,h])=>{
+  }else if(a==='journal'||a==='shopHours'){
+   effect('journal')
+   const m=minute(),shops=a==='shopHours'
+   const tabs='<div class="menuTabs">'+btn('journal','Misi warga',shops?'':'primary')+btn('shopHours','Jam buka',shops?'primary':'')+'</div>'
+   const rows=shops?Object.entries(shopHours).map(([idx,h])=>{
     const open=isShopOpen(+idx,m)
-    return '<div><b>'+placeNames[+idx]+' ('+(open?'Buka':'Tutup')+')</b><small>Jam buka '+clock(h.open)+'–'+clock(h.close)+'</small></div>'
-   }).join('')
-   show('Jam kampung ('+dayName()+', '+clock(m)+' '+phaseLabel[timePhase(m)]+')',(shared()?'<p>Jam bersama aktif</p>':btn('syncVillage','Ikuti jam bersama','wide'))+'<div class="diary">'+residentList+'</div><h3 style="margin:14px 0 4px;font-size:16px">Jam buka toko</h3><div class="diary">'+shopList+'</div>')
-  }else if(/^chat[0-3]$/.test(a)){
-   const i=+a.at(-1),[question,left,right]=chats[i]
-   show(residents[i].name,'<p>'+question+'</p>'+btn('reply'+i+'1',left[0],'wide')+btn('reply'+i+'2',right[0],'wide')+btn('talk'+i,'Kembali','wide'))
-  }else if(/^reply[0-3][12]$/.test(a)){
-   const i=+a.at(-2),answer=chats[i][+a.at(-1)][1]
-   show(residents[i].name,'<p>'+answer+'</p>'+btn('talk'+i,'Kembali','wide')+btn('x','Sampai nanti!','primary wide'))
-  }else if(a==='playBoba'){
+    return '<div><b>'+placeNames[+idx]+'</b><small>'+clock(h.open)+'–'+clock(h.close)+'</small><strong>'+(open?'Buka':'Tutup')+'</strong></div>'
+   }):residents.map((n,i)=>{
+    const w=windowFor(n),q=user.quests[i],done=w.open&&q?.start===w.start&&q.done
+    const p=routine(i),where=isResidentActive(i,m)?(p.inside==null?'Menuju '+placeNames[p.to]:placeNames[p.inside]):'Istirahat'
+    return '<div><b>'+n.name+'</b><small>'+formatDays(n.days)+', '+clock(n.start)+'–'+clock(n.end)+'</small>'+
+     (done?'<strong>Selesai</strong>':w.open?btn('meet'+i,'Temui','primary'):'')+
+     '<details><summary>'+n.title+'</summary>'+(done?'':n.goal+'<br>')+where+' – Aktif '+clock(n.activeStart)+'–'+clock(n.activeEnd)+'</details></div>'
+   })
+   show('Jadwal kampung','<small class="scheduleTime">'+dayName()+', '+clock(m)+'</small>'+tabs+'<div class="diary">'+rows.join('')+'</div>','journal')
+  }else if(/^mission[0-3]$/.test(a)){
+   mission(+a.at(-1))
+  }else if(/^nextTopic[0-9]{1,2}$/.test(a)){
+   chat(+a.slice(9),0,false,true)
+  }else if(/^(chat|talk)[0-9]{1,2}$/.test(a)){
+   const i=+a.slice(4)
+   if(a.startsWith('talk'))effect('greet',{volume:.73,rate:.94+(i%4)*.04})
+   chat(i)
+  }else if(/^reply[0-9]{1,2}[12]$/.test(a)){
+   chat(+a.slice(5,-1),+a.at(-1))
+  }else if(/^continueChat[0-9]{1,2}[12]$/.test(a)){
+   chat(+a.slice(12,-1),+a.at(-1),true)
+  }else if(a==='playOyen'){
    return handle('accept3')
-  }else if(/^(accept|talk|claim|wait|meet)[0-3]$/.test(a)){
+  }else if(/^(accept|claim|meet)[0-3]$/.test(a)){
    const i=+a.at(-1),n=residents[i],w=windowFor(n),q=user.quests[i]
    if(a.startsWith('meet')){dlg.close();world().go(20+i)}
-   else if(a.startsWith('wait')){
-    show('Tunggu sampai '+dayName(w.next)+' '+clock(n.start)+'?', '<p>Waktu bakal maju ke jadwal itu ya.</p>'+warning(w.next)+btn('skip'+i,'Tunggu','primary wide'))
-   }else if(a.startsWith('accept')&&w.open){
+   else if(a.startsWith('accept')&&w.open){
+    if(n.task&&(!isShopOpen(n.task)||routine(i).inside!==n.task)){
+     dlg.close();msg(n.name+' sedang tidak bertugas');return true
+    }
     if(q?.start!==w.start){
      user.quests[i]={start:w.start,before:count(n)}
      save('profile',user)
-    }else if(q.done||i===0||count(n)>q.before){talk(i);return true}
+    }else if(q.done||i===0||count(n)>q.before){mission(i);return true}
     dlg.close()
     if(n.task&&onTask)onTask(n.task)
-    else if(i===3&&onPlayBoba)onPlayBoba()
+    else if(i===3&&onPlayOyen)onPlayOyen()
     else msg(n.goal)
    }else if(a.startsWith('claim')&&w.open&&q?.start===w.start&&!q.done&&(i===0?user.fruit>=2:count(n)>q.before)){
     if(i===0)user.fruit-=2
-    q.done=true;user.questsDone=(user.questsDone||0)+1;user.coins+=n.reward;save('profile',user);refresh();talk(i)
-   }else talk(i)
-  }else if(/^skip[0-3]$/.test(a)){
-   const i=+a.at(-1),w=windowFor(residents[i])
-   if(!w.open)advanceTo(w.next)
-   dlg.close();world().go(20+i)
+    q.done=true;user.questsDone=(user.questsDone||0)+1;user.coins+=n.reward;save('profile',user);refresh({kind:'coin',amount:n.reward});mission(i)
+   }else{effect('greet',{volume:.73,rate:.94+i*.04});mission(i)}
   }else return false
   return true
  }

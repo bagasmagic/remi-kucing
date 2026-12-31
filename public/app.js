@@ -1,15 +1,21 @@
+import {opponent,rivals,recordRound,canChallengeOyen,canChallenge,progress,quickOpponents,milestones,finishLevelRound,levelBonus,claimLevels} from './rivals.js'
+import {challenges} from './challenges.js'
+import {now} from './stories.js'
+import {collectReward} from './rewards.js'
+import {texture} from './materials.js'
+import {houseRug} from './furnish.js'
 import {villageLesson,remiLesson} from './tutorial.js'
-import {routine,residents,stories,clock,minute,windowFor,dayShort,dayIndex,syncClock,isShopOpen} from './stories.js'
-import {room,places as names} from './interior.js'
+import {routine,residents,stories,clock,minute,timePhase,residentMission,stationMission,dayShort,dayIndex,isShopOpen} from './stories.js'
+import {room,minimarketStations,workbenchOnLeft,places as names} from './interior.js'
 import {activities} from './activities.js'
-import {back as cardArt,motif,bagCap,bagUsed,bagSpaceFor,placedDecor} from './market.js'
+import {back as cardArt,motif,bagCap,bagUsed,bagSpaceFor,placedDecor,houseStyles} from './market.js'
 import {DEFAULT_RULES,normalizeRules,minDecksFor,rulesSummary,TURN_MS,expireTurn,botDelay,wouldBust,waiting} from './game.js'
 let place=-1,offset=0,going=false
-import {mountWorld,sites as mapSites,worldPlots,worldStream,worldRoads,worldBridges} from './world.js'
+import {mountWorld,sites as mapSites,worldPlots,worldStream,worldRoads,worldBridges,bridgeHalf} from './world.js'
 import {portrait as avatar} from './actor.js'
-import {tableDetails,tableHTML,spectatorHTML,captureRecap,standings,roundTable,roundCards,paper} from './table.js'
-import {animateClose,capture,transition,ordered} from './motion.js'
-import {sound,silent,audioSettings,environment} from './audio.js'
+import {cardPreview,tableDetails,tableHTML,spectatorHTML,captureRecap,standings,matchResult,roundTable,roundCards,paper} from './table.js'
+import {animateClose,capture,paintTable,transition,ordered} from './motion.js'
+import {sound,effect,silent,audioSettings,environment} from './audio.js'
 import {icon,coin,logo} from './hud.js'
 let world,quickSort=false
 import {capturePlan,openingHint,meldLabel,label,rank,suit,view,plan,takePlan,commit,bot,deal} from './game.js'
@@ -60,6 +66,8 @@ if(local){
  let renamed=false
  for(const p of local.players){
   if(p.bot&&catRename[p.name]){p.name=catRename[p.name];renamed=true}
+  const npc=p.bot&&rivals.find(n=>n.name===p.name)
+  if(npc&&p.rivalId==null){Object.assign(p,opponent(npc.id,false));renamed=true}
   p.decks=local.decks
   delete p.dual
   if(p.set&&local.players[local.offer?.to]!==p&&!waiting(p,local))p.set=false
@@ -67,7 +75,7 @@ if(local){
  if(renamed)save('local',local)
  if(local.phase==='ceki'&&!waiting(local.players[local.turn],local))commit(local,local.turn,'ceki')
 }
-user={coins:25,fruit:0,bag:0,bagItems:[],trees:{},cool:{},outfit:0,decor:[],hiddenDecor:[],outfits:[],friends:[],wins:0,matchWins:0,cekiCatches:0,jokerCloses:0,questsDone:0,houseStyle:{wall:0,floor:0,rug:0},walls:[0],floors:[0],rugs:[0],skins:[0,...(user.rounds>=1?[1]:[]),...(user.rounds>=3?[2]:[])],...user}
+user={coins:25,fruit:0,fish:[],tank:[],bag:0,bagItems:[],trees:{},cool:{},outfit:0,decor:[],hiddenDecor:[],outfits:[],friends:[],wins:0,matchWins:0,cekiCatches:0,jokerCloses:0,questsDone:0,houseStyle:{wall:0,floor:0,rug:0},walls:[0],floors:[0],rugs:[0],skins:[0,...(user.rounds>=1?[1]:[]),...(user.rounds>=3?[2]:[])],...user}
 user.fruit=Math.max(0,Math.floor(Number(user.fruit)||0))
 user.hiddenDecor=Array.isArray(user.hiddenDecor)?user.hiddenDecor:[]
 user.bagItems=Array.isArray(user.bagItems)?user.bagItems:[]
@@ -78,31 +86,42 @@ if(savedProfile&&needsId)save('profile',user)
 function openSignup(tab='register'){
  const tabs='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 12px">'+btn('authTab-register','Daftar',tab==='register'?'primary':'')+btn('authTab-login','Masuk',tab==='login'?'primary':'')+'</div>'
  if(tab==='login'){
-  dlg.innerHTML='<h2>Masuk</h2><p>Lanjutkan permainanmu.</p>'+tabs+'<label>Username atau ID Pemain<input id="loginId" maxlength="16" placeholder="Contoh: Bagas atau PLR-1A2B3C"></label><label>PIN<input id="loginPin" type="password" maxlength="32" placeholder="Minimal 4 karakter"></label>'+btn('login','Masuk','primary wide')
+  show('Masuk',tabs+'<label>Username atau ID Pemain<input id="loginId" maxlength="16" placeholder="Contoh: Bagas atau PLR-1A2B3C"></label><label>PIN<input id="loginPin" type="password" maxlength="32" placeholder="Minimal 4 karakter"></label>'+btn('login','Masuk','primary wide'),'auth')
  }else{
-  dlg.innerHTML='<h2>Pilih kucingmu</h2><p>Simpan progres dan dapatkan kode rumah.</p>'+tabs+'<div class="avatars">'+[0,1,2,3,4,5,6,7].map(i=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')+'</div><label>Username (3–14 karakter)<input id="name" maxlength="14" placeholder="Nama panggilanmu" value="'+esc(user.name)+'"></label><label>PIN<input id="pin" type="password" maxlength="32" placeholder="Minimal 4 karakter"></label>'+btn('signup','Daftar','primary wide')
+  show('Pilih kucingmu',tabs+'<div class="avatars">'+[0,1,2,3,4,5,6,7].map(i=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')+'</div><label>Username (3–14 karakter)<input id="name" maxlength="14" placeholder="Nama panggilanmu" value="'+esc(user.name)+'"></label><label>PIN<input id="pin" type="password" maxlength="32" placeholder="Minimal 4 karakter"></label>'+btn('signup','Daftar','primary wide'),'auth')
  }
- if(!$('#start').hidden)dlg.insertAdjacentHTML('afterbegin','<button class="x" data-a="x" aria-label="Tutup">×</button>')
- if(!dlg.open)dlg.showModal()
+
 }
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
 const btn=(a,t,cls='',disabled=false)=>'<button data-a="'+a+'" class="'+cls+'" '+(disabled?'disabled':'')+'>'+t+'</button>'
-function show(t,body,kind=''){dlg.dataset.kind=kind;dlg.innerHTML='<button class="x" data-a="x" aria-label="Tutup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'+'<h2>'+t+'</h2>'+body;if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+const menuHistory=[]
+dlg.addEventListener('close',()=>{if(!dlg.open)menuHistory.length=0})
+function menuBack(){
+ return btn('menuBack',icon('arrow',16)+'Kembali','postBack')
+}
+function show(t,body,kind=''){
+ if(!dlg.open)menuHistory.length=0
+ dlg.dataset.kind=kind
+ if(!startMenu.hidden&&(kind==='auth'||kind==='guide')){
+  body=btn('x',icon('arrow',16)+'Kembali','postBack')+body
+ }else if(menuHistory.length&&kind!=='deckPreview'){
+  if(kind==='conversation')body=body.replace(/<\/div>$/,menuBack()+'</div>')
+  else body=menuBack()+body
+ }
+ dlg.innerHTML='<button class="x" data-a="x" aria-label="Tutup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'+'<h2>'+t+'</h2>'+body
+ for(const tab of dlg.querySelectorAll('.menuTabs button'))tab.setAttribute('aria-pressed',tab.classList.contains('primary'))
+ if(!dlg.open)dlg.showModal()
+ dlg.scrollTop=0
+}
 function msg(t){toast.textContent=t;toast.hidden=false;clearTimeout(msgTimer);msgTimer=setTimeout(()=>toast.hidden=true,3000);if(dlg.open)dlg.append(toast);else document.body.append(toast)}
 function hasMissionAt(siteIdx){
  if(!isShopOpen(siteIdx))return false
- const hasRes=residents.some((n,i)=>{
-  if(routine(i).inside!==siteIdx)return false
-  const w=windowFor(n),q=user.quests?.[i]
-  return w.open&&!(q?.start===w.start&&q?.done)
- })
- const hasMini=[0,3,4,5,7].includes(siteIdx)&&!(user.cool?.[siteIdx]>Date.now())
- return hasRes||hasMini
+ return stationMission(siteIdx,user)||residents.some((_,i)=>residentMission(i,siteIdx,user))
 }
 let onlinePlayers=0,incomingInvites=[]
 function renderOnline(){
  const el=$('#onlineCount')
- if(el&&onlinePlayers>0)el.innerHTML='<i class="onlineDot"></i>'+onlinePlayers+' online'
+ if(el&&onlinePlayers>0)el.textContent=onlinePlayers+' online'
 }
 function renderInviteBar(){
  let bar=$('#inviteBar')
@@ -121,13 +140,13 @@ async function openFriends(){
   const d=await api('friends_list',{ids:user.friends||[]})
   list=d.list||[]
  }catch(e){msg(e.message)}
- const rows=list.length?list.map(f=>'<div class="friendRow">'+avatar(f.avatar)+'<div class="friendMeta"><b>'+esc(f.name)+'</b><small class="'+(f.online?'friendOnline':'friendOffline')+'">'+(f.online?'● Online':'Offline')+', '+esc(f.playerId)+'</small></div><div class="friendBtns">'+(online&&!state?btn('inviteFriend:'+f.playerId,'Undang',f.online?'primary':''):'')+btn('delFriend:'+f.playerId,'Hapus')+'</div></div>').join(''):'<p style="text-align:center;opacity:.8;margin:10px 0">Belum ada teman. Tambahkan pakai Username atau ID Pemain.</p>'
- show('Teman','<div class="friendIdBox"><small>ID Pemainmu: <b>'+esc(user.playerId)+'</b></small>'+btn('copyId','Salin ID')+'</div><div class="friendAdd"><input id="friendQuery" maxlength="16" placeholder="Username atau ID (PLR-...)"><button data-a="addFriend" class="primary">Tambah</button></div><div class="friendList">'+rows+'</div>')
+ const rows=list.length?list.map(f=>'<div class="friendRow">'+avatar(f.avatar)+'<div class="friendMeta"><b>'+esc(f.name)+'</b><small class="'+(f.online?'friendOnline':'friendOffline')+'">'+(f.online?'Online':'Offline')+', '+esc(f.playerId)+'</small></div><div class="friendBtns">'+(online&&!state?btn('inviteFriend:'+f.playerId,'Undang',f.online?'primary':''):'')+btn('delFriend:'+f.playerId,'Hapus')+'</div></div>').join(''):'<p style="text-align:center;opacity:.8;margin:10px 0">Belum ada teman.</p>'
+ const invite=online?.private&&!state?'<div class="friendIdBox"><b>Kode rumah '+online.code+'</b>'+btn('copy',icon('copy',17)+'Salin undangan')+'</div>':''
+ show(invite?'Undang teman':'Teman',invite+'<div class="friendIdBox"><small>ID Pemainmu: <b>'+esc(user.playerId)+'</b></small>'+btn('copyId','Salin ID')+'</div><div class="friendAdd"><input id="friendQuery" maxlength="16" placeholder="Nama pemain atau ID"><button data-a="addFriend" class="primary">Tambah</button></div><div class="friendList">'+rows+'</div>')
 }
 async function pingOnline(){
  try{
   const d=await api('online')
-  syncClock(d?.serverTime)
   if(Number.isFinite(d?.online)){onlinePlayers=d.online;renderOnline()}
   incomingInvites=Array.isArray(d?.invites)?d.invites:[]
   renderInviteBar()
@@ -139,7 +158,17 @@ function stopTv(){
  delete document.body.dataset.keepTv
  document.querySelector('#tvPlayer')?.remove()
 }
-const bagLabel=()=>icon('bag',18)+'<span>Tas</span><b>'+bagUsed(user)+'/'+bagCap(user)+'</b>'
+const bagLabel=()=>icon('bag',18)+'<b>'+bagUsed(user)+'/'+bagCap(user)+'</b>'
+function villageControls(){
+ const item=(action,key,label,cls='round')=>btn(action,icon(key,25)+'<span>'+label+'</span>',cls)
+ return item('journal','mission','Misi','mission')+
+  item('friends','people','Teman','round friends')+
+  item('collection','album','Koleksi','library')+
+  item('lobby','deal','Main remi','play')+
+  item('tour','map','Peta','round tour')+
+  item('options','options','Menu','round options')+
+  item('help','help','Panduan','round help')+speakerButton()
+}
 function updateSpeakers(){
  for(const b of document.querySelectorAll('[data-a="sound"]')){
   b.innerHTML=icon(silent()?'silent':'sound')
@@ -160,39 +189,57 @@ function showMenu(){
  root.inert=true
  startMenu.hidden=false
  const choices=user.registered
-  ? btn('continueGame',icon('play')+'Ke kampung','primary')+btn('startRemi',icon('cards')+'Main remi')
-  : btn('authTab-register',icon('play')+'Daftar','primary')+btn('authTab-login','Masuk')
+  ? btn('continueGame',icon('village',25)+'Ke kampung','primary')+btn('startRemi',icon('deal',25)+'Main remi')
+  : btn('authTab-register',icon('register',25)+'Daftar','primary')+btn('authTab-login',icon('enter',25)+'Masuk')
  startMenu.innerHTML='<div class="startContent">'+logo+
   (user.registered?'<div class="welcome">'+avatar(user.avatar)+esc(user.name)+'</div>':'')+
   '<div class="startChoices">'+choices+'</div><div class="startTools">'+btn('help',icon('help')+'Cara main')+
   btn('sound',icon(silent()?'silent':'sound'),'speaker')+'</div></div>'
  updateSpeakers()
 }
+function levelCard(){
+ const {level,current,rounds,next,remaining}=progress(user)
+ const prize=m=>m.coins?m.coins+' koin':m.gift
+ const hint=next?remaining+' ronde lagi untuk '+(next.coins?'dapat ':'menantang ')+prize(next):'Level tertinggi'
+ const meter=next?'<progress aria-label="Progres ke level berikutnya" value="'+(rounds-current.rounds)+'" max="'+(next.rounds-current.rounds)+'"></progress>':''
+ const rows=milestones.map((m,i)=>'<li class="'+(i+1===level?'current':'')+'"><b>Lv. '+(i+1)+'</b><span>'+prize(m)+'</span><small>'+(m.rounds?m.rounds+' ronde':'Awal')+'</small></li>').join('')
+ const pending=levelBonus(user)
+ return '<div class="levelCard"><b>Level '+level+' - '+current.title+'</b>'+meter+'<small>'+hint+'</small>'+
+  (pending?btn('claimLevels','Ambil '+pending+' koin','primary wide'):'')+
+  '<details><summary>Hadiah tiap level</summary><p>Setiap ronde selesai dihitung, menang atau kalah. Koin masuk otomatis saat naik level.</p><ol>'+rows+'</ol></details></div>'
+}
 function home(){
+ if(place>=0&&place!==1&&!state)effect('shut',{group:'door'})
  closeMenu()
  stopTv()
  pausedAt=null
  place=-1;going=false
  clearTimeout(timer);clearInterval(poll);state=null;online=null;dlg.close()
+ syncAudio()
  world?.()
- root.innerHTML='<button id="near"></button><div id="village" class="kampung"></div><div class="hud"><div class="brand">'+logo+'</div>'+btn('journal',dayShort[dayIndex()]+' '+clock(minute()),'vClock')+'<div class="profileBar">'+btn('bag',bagLabel(),'bagBtn'+(bagSpaceFor(user,'catnip')<=0?' full':''))+btn('wallet',coin+user.coins)+btn('profile',avatar(user.avatar)+'<span>'+esc(user.name)+'</span>'+icon('edit'),'playerTab')+'</div></div><div id="onlineCount" class="onlineStatus" aria-live="polite"></div><div class="dock">'+btn('help',icon('help'),'round help')+btn('friends',icon('people'),'round friends')+btn('collection',icon('cards')+'<span>Koleksi</span>','library')+btn('lobby',icon('play')+'Main remi','play')+btn('tour',icon('map'),'round tour')+btn('sound',icon(silent()?'silent':'sound'),'round speaker')+'</div>'
- for(const [k,v] of Object.entries({tour:'Peta tujuan',help:'Cara main',friends:'Teman',sound:'Suara',profile:'Edit karakter',collection:'Koleksi',bag:'Tas'}))$('[data-a='+k+']').setAttribute('aria-label',v)
+ root.innerHTML='<button id="near"></button><div id="village" class="kampung"></div><div class="hud"><div class="brand">'+logo+'</div>'+btn('journal',dayShort[dayIndex()]+' '+clock(minute()),'vClock')+'<div class="profileBar">'+btn('bag',bagLabel(),'bagBtn'+(bagSpaceFor(user,'catnip')<=0?' full':''))+btn('wallet',coin+user.coins)+btn('profile',avatar(user.avatar)+'<b class="levelPin">Lv. '+progress(user).level+'</b><span>'+(user.league?.badges?.includes(1)?'★ ':'')+esc(user.name)+(user.league?.badges?.includes(5)?' — Jawara Kampung':'')+'</span>'+icon('edit'),'playerTab')+'</div></div><div id="onlineCount" class="onlineStatus" aria-live="polite"></div><div class="dock">'+villageControls()+'</div>'
+ for(const [k,v] of Object.entries({options:'Menu kampung',tour:'Peta tujuan',help:'Cara main',friends:'Teman',sound:'Suara',profile:'Edit karakter, level '+progress(user).level,collection:'Koleksi',bag:'Tas'}))$('[data-a='+k+']').setAttribute('aria-label',v)
  updateSpeakers()
  renderOnline();renderInviteBar();pingOnline()
  world=mountWorld($('#village'),{avatar:user.avatar,outfit:user.outfit,accessory:user.accessory,fruitReady:k=>!(user.trees[k]>Date.now()),enter:visit,hasMission:hasMissionAt,user})
 }
-const story=stories({user,save,show,btn,msg,world:()=>{if(place>=0&&!online)home();return world},dlg,refresh:refreshWallet,onTask:destination=>{
+const story=stories({location:()=>place,avatar,rivals,effect,user,save,show,btn,msg,world:()=>{if(place>=0&&!online)home();return world},dlg,refresh:refreshWallet,onTask:destination=>{
  if(place!==destination)visit(destination)
  if(place===destination&&!dlg.open)economy.act('task',destination)
-},onPlayBoba:()=>{
- const rules=read('customRules')||DEFAULT_RULES
- local=deal([user,{name:'Boba',avatar:4,bot:true},{name:'Mochi',avatar:1,bot:true}],2,1,rules)
- dlg.close();offline()
-}})
-environment(minute())
-setInterval(()=>{environment(minute());const c=$('.vClock');if(c)c.textContent=dayShort[dayIndex()]+' '+clock(minute())},500)
-const economy=activities(user,{save,btn,show,msg,dlg,canDecorate:()=>!online?.private||online.me===online.host,refresh:refreshWallet,onStyleChange:()=>{if(online?.private&&online.me===online.host)sync('style',{style:user.houseStyle,decor:placedDecor(user)})}})
-function refreshWallet(){
+},onPlayOyen:()=>canChallengeOyen(user)?challenge.handle('goDuel3'):setup('offline')})
+const challenge=challenges({user,show,btn,avatar,msg,dlg,save,postBack,
+ canNotify:()=>!!user.registered&&!state&&!online&&!document.hidden&&startMenu.hidden,
+ toPost:()=>{if(place!==1)visit(1)},
+ configure:(ids,practice)=>setup('offline',ids,practice)
+})
+function syncAudio(){
+ const phase=practicing?'practice':state?.phase||(watching&&online?.spectate?.phase)
+ environment(timePhase(),place,phase)
+}
+setInterval(()=>{syncAudio();const c=$('.vClock');if(c)c.textContent=dayShort[dayIndex()]+' '+clock(minute())},500)
+const economy=activities(user,{feed:()=>world?.feed?.(),save,btn,show,msg,dlg,canDecorate:()=>!online?.private||online.me===online.host,refresh:refreshWallet,onStyleChange:()=>{if(online?.private&&online.me===online.host)sync('style',{style:user.houseStyle,tank:user.tank,decor:placedDecor(user)})}})
+function refreshWallet(reward){
+ if(reward?.amount>0)collectReward(user,reward)
  if(!online&&place===2)roomTools()
  const el=$('[data-a=wallet]')
  if(el)el.innerHTML=coin+user.coins
@@ -204,20 +251,31 @@ function directory(){
   const p=routine(i),loc=p.inside===8?'Di kamar':p.inside==null?'Menuju '+names[p.to]:names[p.inside]
   return btn('roomOf'+i,avatar(n.avatar)+'<span>'+n.name+'<small>'+loc+'</small></span>'+icon('arrow'),'option')
  }).join('')
- show('Kos Sore','<div class="stack tenants">'+list+'</div>')
+ show('Kos Sore','<div class="stack tenants">'+list+'</div>','directory')
 }
 function visit(i,tenant=null){
  if(dlg.open||state)return
- sound('tap')
+ if(i>=24)return story('talk'+(i-20))
  if(i>=20){const roomId=routine(i-20).inside;if(roomId!=null&&isShopOpen(roomId))visit(roomId,roomId===8?i-20:null);return story('talk'+(i-20))}
+ if(i>=16)return economy.cast()
  if(i>=10){economy.harvest(i-10);return}
  if(!isShopOpen(i))return story('shopWait'+i)
  if(i===6){action('join');return}
  if(i!==2)stopTv()
+ if(i!==place||i===8){
+  if([0,3,4,5,7].includes(i))effect('bell',{group:'door',volume:.82})
+  else if(i!==1)effect('open',{group:'door'})
+ }
  world?.();place=i;going=false
- root.innerHTML='<div id="inside"><div class="roomTop">'+btn('outside',icon('arrow')+'Keluar')+'<b id="roomTitle">'+names[i]+'</b><div style="display:flex;gap:6px;align-items:center">'+speakerButton()+(!online?btn('tour',icon('map'),'icon'):'')+btn('bag',bagLabel(),'bagBtn'+(bagSpaceFor(user,'catnip')<=0?' full':''))+btn('wallet',coin+user.coins)+'</div></div><div id="floor">'+btn('journal',dayShort[dayIndex()]+' '+clock(minute()),'vClock')+'</div><div id="roomTools"></div></div>'
+ syncAudio()
+ const clockButton=btn('journal',dayShort[dayIndex()]+' '+clock(minute()),'vClock')
+ const bag=btn('bag',bagLabel(),'bagBtn'+(bagSpaceFor(user,'catnip')<=0?' full':''))
+ root.innerHTML='<div id="inside"><div class="roomTop">'+
+  '<b id="roomTitle">'+names[i]+'</b><div class="roomNav">'+speakerButton()+'</div>'+
+  clockButton+'<div class="roomStock">'+bag+btn('wallet',coin+user.coins)+'</div>'+
+  '</div><div id="floor"></div><div id="roomTools" role="group" aria-label="Menu ruangan"></div></div>'
  $('[data-a=bag]')?.setAttribute('aria-label','Tas')
- world=room($('#floor'),i,user,interact,()=>online,hasMissionAt,tenant)
+ world=room($('#floor'),i,user,interact,()=>online,stationMission,tenant)
  roomTools()
  if(i===2&&!online&&user.registered){
   sync('create',{size:user.houseSize||3,decks:user.houseDecks||2,private:true,houseCode:user.houseCode},true)
@@ -225,19 +283,32 @@ function visit(i,tenant=null){
   if(tenant==null)directory()
   else{
    $('#roomTitle').textContent='Kamar '+residents[tenant].name
-   $('#roomTools').innerHTML=btn('resident'+tenant,'Temui '+residents[tenant].name,'primary')+btn('directory','Kamar lain')
+   $('#roomTools .roomPlay').innerHTML=roomHeading('key','Kamar')+btn('resident'+tenant,icon('people')+'Temui '+residents[tenant].name,'primary')+btn('directory',icon('key')+'Kamar lain')
   }
  }
 }
+const stationIcons=[['citrus','snack'],['deal','album'],['deal','chair'],['album'],['shirt','fabric'],['chair','blocks'],['key'],['boba','coffee'],['key']]
+const roomLabel=(label,short)=>short?'<span class="wideLabel">'+label+'</span><span class="shortLabel">'+short+'</span>':label
+const roomHeading=(symbol,title)=>'<strong>'+icon(symbol)+title+'</strong>'
 function roomTools(){
  if(!$('#roomTools'))return
+ const gallery=btn('cards',icon('album',21)+roomLabel('Galeri kartu','Galeri'))
  if(online?.private){
   const r=online,me=r.members[r.me],host=r.me===r.host
   const seatedCount=r.members.filter(m=>m.seated).length,ready=seatedCount===r.size
   $('#roomTitle').textContent=r.me===0?'Rumahku':'Rumah '+r.members[0].name
-  $('#inside [data-a=tour]')?.remove()
-  const seatBtn=r.inGame&&!r.game?btn('watch','Nonton','primary'):btn(me.seated?'stand':'seat0',me.seated?'Berdiri':seatedCount>=r.size?'Meja penuh':'Duduk','primary',!me.seated&&seatedCount>=r.size)
-  const next=btn('copy',r.code+'<span> (Salin)</span>')+ '<b class="capacity">Meja '+seatedCount+'/'+r.size+'</b>'+btn('friends',icon('people'),'icon')+btn('emoteMenu',icon('chat'),'icon')+seatBtn+(host?btn('homeItems','Rumah')+btn('tableConfig','Meja')+btn('begin',ready?'Mulai':'Tunggu','primary',!ready):'')
+
+  const full=seatedCount>=r.size
+  const tool=(action,symbol,label,style='',disabled=false)=>btn(action,icon(symbol,21)+'<span>'+label+'</span>',style,disabled)
+  const seatAction=r.inGame&&!r.game?tool('watch','eye','Nonton','primary'):
+   me.seated?tool('stand','enter','Berdiri'):tool('seat0','chair',full?'Meja penuh':'Duduk','primary',full)
+  const seatBtn='<div class="seatAction"><b class="capacity">'+icon('cards')+'<span>Meja </span>'+seatedCount+'/'+r.size+'</b>'+seatAction+'</div>'
+  const next='<div class="roomSocial"><strong>'+icon('home')+'Kode rumah</strong>'+
+   btn('copy',r.code+icon('copy',17))+tool('friends','people','Undang')+tool('emoteMenu','chat','Sapa')+
+   (host?tool('homeItems','home','Rumah'):'')+'</div>'+
+   '<div class="roomPlay">'+gallery+
+   (host?tool('tableConfig','tune','<span class="wideLabel">Atur </span>Meja'):'')+seatBtn+
+   (host?tool('begin','play','Mulai',ready?'primary':'',!ready):'')+'</div>'
   const tools=$('#roomTools')
   if(tools.lastMarkup!==next){
    tools.className='privateTools'
@@ -248,21 +319,31 @@ function roomTools(){
    tools.querySelector('[data-a=emoteMenu]').setAttribute('aria-label','Sapa')
   }
  }else{
-  const labels=[['Jual catnip','Bantu warung'],['Duduk & main','Galeri kartu'],['Main remi','Isi rumah'],['Tantang Cimol','Galeri kartu'],['Lihat baju','Pilah kain'],['Perabot','Susun peti'],['Kode teman','Kembali'],['Racik kopi','Duduk'],['Daftar kamar','Kembali']][place]
+  const labels=[['Jual hasil','Siapkan jajanan'],['Main remi','Galeri kartu'],['Main remi','Perabot'],minimarketStations.map(([label])=>label),['Lihat baju','Pilah kain'],['Belanja','Susun balok'],['Kode teman'],['Racik minuman','Duduk'],['Daftar kamar']][place]
+  const short=[['Jual','Jajanan'],['Main remi','Galeri'],['Remi'],['Galeri'],['Baju','Pilah kain'],['Belanja','Balok'],[],['Racik','Duduk']][place]
+  const order=workbenchOnLeft(place)?[1,0]:labels.map((_,i)=>i)
   $('#roomTools').className=''
   $('#roomTools').lastMarkup=null
-  $('#roomTools').innerHTML=place===8?btn('directory','Daftar kamar','primary')+btn('outside','Kembali'):((place===2?btn('wardrobe','Lemari')+(placedDecor(user).includes(1)?btn('tv','TV'):''):'')+labels.map((t,i)=>btn('seat'+i,t,i?'':'primary')).join(''))
+  const navigation=btn('tour',icon('map')+'Peta')+(user.registered?btn('friends',icon('people')+'Teman'):'')+
+   (place===1?btn('records',icon('trophy')+roomLabel('Rekor & misi','Rekor')):'')
+  const actions=place===8?btn('directory',icon('key')+'Daftar kamar','primary'):((place===2?gallery+btn('wardrobe',icon('shirt')+'Lemari')+(placedDecor(user).includes(1)?btn('tv',icon('tv')+'TV'):''):'')+order.map(i=>btn('seat'+i,icon(stationIcons[place][i],21)+roomLabel(labels[i],short?.[i]),i?'':'primary')).join(''))
+  $('#roomTools').innerHTML='<div class="roomSocial">'+roomHeading('village','Kampung')+navigation+'</div>'+
+   '<div class="roomPlay">'+roomHeading('sparkles','Aktivitas')+actions+'</div>'
  }
 }
 function interact(a){
+ if(a==='fishList'&&online?.private&&online.me!==online.host)return show('Akuarium tuan rumah','<p>'+(online.tank?.length||0)+' dari 2 ikan</p>')
  if(a==='directory'||a.startsWith('resident'))return action(a)
  if(a.startsWith('talk'))return story(a)
- sound('tap')
  if(a==='join')return action('join')
  if(a==='stand')return sync('stand')
  if(a==='outside')return action('outside')
  if(a==='sit'){
-  if(online?.private)return introduceRemi(()=>sync('sit'))
+  effect('sit')
+  if(online?.private){
+   const position=world.pos()
+   return introduceRemi(()=>sync('sit',position))
+  }
   return lobby(place===2)
  }
  if(online?.private&&a==='decor'){
@@ -272,7 +353,7 @@ function interact(a){
  economy.act(a,place)
 }
 let pausedAt=null,localNextAt=0,localNextPausedAt=null,pendingScores=''
-let practicing=false
+let practicing=false,showPoints=false
 const shouldPauseOffline=()=>!!state&&!online&&state.phase!=='end'&&(practicing||document.hidden||(dlg.open&&(dlg.dataset.kind!=='keep'||local.turn===0)))
 function pauseOffline(){
  if(!state||online)return
@@ -323,14 +404,36 @@ function countdown(){
 setInterval(countdown,250)
 function lobby(priv=false){
  const option=(a,title,art)=>btn(a,icon(art)+'<span>'+title+'</span>'+icon('arrow'),'option')
- show(priv?'Rumahku':'Pos Ronda','<div class="stack">'+(!priv?(local?option('resume',local.phase==='end'?'Lanjut pertandingan':'Lanjut ronde '+local.round,'play'):'')+option('offline','Lawan bot','bot')+option('list','Cari meja publik','people'):'')+option(priv?'private':'public',priv?'Buat meja privat':'Buat meja publik','plus')+(!priv?option('join','Masukkan kode','key'):'')+(read('room')?option('return','Kembali ke meja','arrow'):'')+'</div>')
+ const back=read('room')?option('return','Kembali ke meja','enter'):''
+ if(priv)return show('Rumahku','<div class="stack">'+option('private','Buat meja privat','plus')+back+'</div>','houseLobby')
+ const resume=local&&local.champ==null?option('resume',local.phase==='end'?'Lanjut pertandingan':'Lanjut ronde '+local.round,'play'):''
+ show('Pos Ronda','<div class="stack">'+
+  btn('offline',icon('bot')+'<span>Lawan bot</span>'+icon('arrow'),'primary option')+
+  option('public','Buat meja publik','plus')+option('list','Lihat meja publik','people')+
+  resume+back+'</div><div class="postLinks">'+btn('roster',icon('people',18)+'Undang warga')+
+  btn('lesson0',icon('help',18)+'Belajar remi')+'</div>','post')
+}
+function postBack(){
+ return btn('post',icon('arrow',16)+'Pos Ronda','postBack')
+}
+async function publicTables(){
+ show('Meja publik',postBack()+'<p>Mencari meja…</p>','publicList')
+ const pending=dlg.querySelector('.postBack')
+ let body
+ try{
+  const data=await api('list')
+  body=data.map(r=>btn('room'+r.code,esc(r.name)+' ('+r.n+'/'+r.size+')')).join('')||'<p>Belum ada meja publik.</p>'
+ }catch{
+  body='<p>Daftar meja gagal dimuat.</p>'+btn('list','Coba lagi')
+ }
+ if(dlg.open&&pending.isConnected)show('Meja publik',postBack()+'<div class="stack">'+body+btn('public','Buat meja publik','primary')+'</div>','publicList')
 }
 function guide(rules){
  const r=normalizeRules(rules)
  const section=(name,body)=>'<details class="guide"><summary>'+name+'</summary><p>'+body+'</p></details>'
  const opening=[ 'Seri',...(r.allowTrisFirst?['Tris']:r.allowFourAcesOpen?['empat As']:[]) ].join(' atau ')
  const scoop={none:'Buka dulu sebelum mengeruk.',any:'Boleh keruk untuk membuka dengan kombinasi sah.',seri:'Untuk membuka Seri dari sampah, siapkan dua kartu berurutan di tangan.'}
- return '<p><b>'+r.targetScore+' poin</b>, '+TURN_MS/1000+' detik per giliran</p><p>Buka dengan '+opening+(r.allowJokerFirstRun?'.':' tanpa Joker.')+' Ambil dari dek atau keruk sampah. Turunkan kombinasi, lalu buang satu kartu.</p>'+
+ return '<p><b>'+r.targetScore+(r.allowNegativeScore?' atau -'+r.targetScore:'')+' poin</b>, '+TURN_MS/1000+' detik per giliran</p><p>Buka dengan '+opening+(r.allowJokerFirstRun?'.':' tanpa Joker.')+' Ambil dari dek atau keruk sampah. Turunkan kombinasi, lalu buang satu kartu.</p>'+
  section('Seri, Tris & Joker','Seri sekembang minimal tiga kartu, misalnya 5♥ 6♥ 7♥. J Q K terpisah dari angka. Tris berisi tiga atau empat kartu senilai. As hanya dengan As. Maksimal satu Joker per kombinasi.')+
  section('Keruk & batas kartu','Pilih bekal di tangan lalu ketuk kartu sampah. '+scoop[r.allowScoopBeforeRun]+(r.allowJokerScoop?'':' Joker tidak boleh jadi bekal.')+(r.allowBust?' Lebih dari '+r.maxHand+' kartu setelah buang berarti Ngebom.':' Tidak ada batas Ngebom.'))+
  section('Ceki & tutup','Saat Set, tekan Ceki setelah buang. Ketuk buangan terakhir tanpa bekal untuk menangkap. Tanda * berarti hanya bisa tutup dari dek. Tekan Tutup saat kartu penentu didapat.')+
@@ -345,22 +448,22 @@ function rulesFormHTML(current){
  const r=normalizeRules(current),preset=detectPreset(r)
  const isCustom=preset==='custom'
  const targets=[...new Set([250,300,500,750,1000,1500,2000,3000,r.targetScore])].sort((a,b)=>a-b)
- return '<label class="rulePreset"><span>Preset aturan</span><select id="rulePreset">'+
+ return '<label class="rulePreset"><span>Aturan</span><select id="rulePreset">'+
   '<option value="standar"'+(isCustom?'':' selected')+'>Standar Remi Ceki</option>'+
-  '<option value="custom"'+(isCustom?' selected':'')+'>Custom</option></select></label>'+
+  '<option value="custom"'+(isCustom?' selected':'')+'>Atur sendiri</option></select></label>'+
   '<label>Target poin<select id="rTarget">'+targets.map(v=>'<option value="'+v+'"'+(r.targetScore===v?' selected':'')+'>'+v+' poin</option>').join('')+'</select></label>'+
   '<details class="ruleBox'+(isCustom?'':' locked')+'"'+(isCustom?' open':' aria-disabled="true"')+'><summary>Aturan khusus</summary>'+
   '<label>Keruk sebelum Seri<select id="rScoop">'+
   '<option value="seri"'+(r.allowScoopBeforeRun==='seri'?' selected':'')+'>Hanya untuk buka Seri (Standar)</option>'+
   '<option value="any"'+(r.allowScoopBeforeRun==='any'?' selected':'')+'>Bebas (boleh Tris & makan tengah)</option>'+
   '<option value="none"'+(r.allowScoopBeforeRun==='none'?' selected':'')+'>Dilarang sampai punya Seri</option></select></label>'+
-  '<label class="ruleCheck"><input type="checkbox" id="rTrisFirst"'+(r.allowTrisFirst?' checked':'')+'>Boleh buka Tris dulu sebelum Seri</label>'+
+  '<label class="ruleCheck"><input type="checkbox" id="rTrisFirst"'+(r.allowTrisFirst?' checked':'')+'>Boleh buka dengan Tris</label>'+
   '<label class="ruleCheck"><input type="checkbox" id="rFourAces"'+(r.allowFourAcesOpen?' checked':'')+'>4 As boleh menggantikan Seri pertama (harus 4 As)</label>'+
   '<label class="ruleCheck"><input type="checkbox" id="rJokerFirst"'+(r.allowJokerFirstRun?' checked':'')+'>Seri pertama boleh pakai Joker</label>'+
-  '<label class="ruleCheck"><input type="checkbox" id="rJokerScoop"'+(r.allowJokerScoop?' checked':'')+'>Boleh keruk sampah pakai bekal Joker</label>'+
+  '<label class="ruleCheck"><input type="checkbox" id="rJokerScoop"'+(r.allowJokerScoop?' checked':'')+'>Boleh keruk dengan Joker</label>'+
   '<label class="ruleCheck"><input type="checkbox" id="rNoRunForfeit"'+(r.noRunForfeit?' checked':'')+'>Tanpa Seri, Tris dihitung minus</label>'+
-  '<label class="ruleCheck"><input type="checkbox" id="rNegScore"'+(r.allowNegativeScore?' checked':'')+'>Skor boleh minus (di bawah 0)</label>'+
-  '<label class="ruleCheck"><input type="checkbox" id="rAllowBust"'+(r.allowBust?' checked':'')+'>Aturan Ngebom aktif</label>'+
+  '<label class="ruleCheck"><input type="checkbox" id="rNegScore"'+(r.allowNegativeScore?' checked':'')+'>Skor boleh minus</label>'+
+  '<label class="ruleCheck"><input type="checkbox" id="rAllowBust"'+(r.allowBust?' checked':'')+'>Aktifkan Ngebom</label>'+
   '<div class="ruleGrid">'+
   '<label>Batas tangan (Ngebom)<input id="rMaxHand" type="number" min="7" max="15" value="'+r.maxHand+'"></label>'+
   '</div><div class="ruleSub">Nilai Kartu</div><div class="ruleGrid">'+
@@ -482,15 +585,41 @@ function bindDeckSize(){
  decks.onchange=()=>{chosen=true;syncDeckOptions()}
  syncDeckOptions()
 }
-function setup(mode){
+function setup(mode,ids=[],practice=false){
+ const fromList=dlg.open&&dlg.dataset.kind==='publicList'
  const savedRules=mode==='private'?(user.houseRules||DEFAULT_RULES):(read('customRules')||DEFAULT_RULES)
- show(mode==='offline'?'Lawan bot':'Buat meja '+(mode==='private'?'privat':'publik'),'<label>Pemain termasuk kamu<select id="size">'+[2,3,4,5,6,7,8].map(n=>'<option value="'+n+'"'+(n===3?' selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Jumlah dek<select id="decks">'+[1,2,3,4].map(d=>'<option value="'+d+'"'+(d===2?' selected':'')+'>'+d+'</option>').join('')+'</select></label><small id="stock"></small>'+(mode==='offline'?'<label>Tempo bot<select id="tempo"><option value="step">Per langkah</option><option value="slow">Santai</option><option value="normal">Normal</option><option value="fast">Cepat</option></select></label>':'')+rulesFormHTML(savedRules)+btn('start-'+mode,mode==='offline'?'Mulai ronde':'Buat meja','primary wide'))
+ show(practice?'Main cepat tanpa rekor':ids.length?'Main bersama warga':mode==='offline'?'Lawan bot':'Buat meja '+(mode==='private'?'privat':'publik'),'<label>Jumlah pemain<select id="size">'+[2,3,4,5,6,7,8].map(n=>'<option value="'+n+'"'+(n===3?' selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Jumlah dek<select id="decks">'+[1,2,3,4].map(d=>'<option value="'+d+'"'+(d===2?' selected':'')+'>'+d+'</option>').join('')+'</select></label><small id="stock"></small>'+(mode==='offline'?'<label>Kecepatan bot<select id="tempo"><option value="step">Per langkah</option><option value="slow">Santai</option><option value="normal">Normal</option><option value="fast">Cepat</option></select></label>':'')+rulesFormHTML(savedRules)+btn('start-'+mode,mode==='offline'?'Mulai ronde':'Buat meja','primary wide'))
+ if(ids.length){
+  const size=$('#size')
+  size.value=ids.length+1;size.disabled=true;size.closest('label').hidden=true;size.dataset.ids=ids.join(',');size.dataset.practice=practice?'1':'0'
+  size.closest('label').insertAdjacentHTML('beforebegin','<p class="matchNames">Melawan '+ids.map(i=>rivals[i].name).join(', ')+'</p>')
+ }
+ if(mode==='offline'&&local&&local.champ==null)$('#size').closest('label').insertAdjacentHTML('beforebegin','<small>Ronde baru menggantikan pertandingan yang tersimpan di perangkat ini.</small>')
  bindDeckSize();bindRulesForm()
  if($('#tempo'))$('#tempo').value=read('botTempo')||'slow'
+ if(mode==='private'&&!menuHistory.length){
+  dlg.querySelector('h2').insertAdjacentHTML('afterend',btn('houseLobby',icon('arrow',16)+'Rumahku','postBack'))
+ }
+ if(mode!=='private'){
+  dlg.dataset.kind='postSetup'
+  dlg.querySelector('h2').insertAdjacentHTML('afterend',fromList?btn('list',icon('arrow',16)+'Meja publik','postBack'):postBack())
+  const options=document.createElement('details')
+  options.className='postRules'
+  options.innerHTML='<summary>Pengaturan meja</summary>'
+  const summary=options.querySelector('summary')
+  const describe=()=>{summary.textContent='Atur meja ('+$('#decks').value+' dek, '+$('#rTarget').value+' poin)'}
+  dlg.querySelector('#size').addEventListener('change',describe)
+  options.addEventListener('change',describe)
+  describe()
+  const first=$('#decks').closest('label')
+  first.before(options)
+  const start=dlg.querySelector('[data-a="start-'+mode+'"]')
+  while(options.nextElementSibling&&options.nextElementSibling!==start)options.append(options.nextElementSibling)
+ }
 }
 async function api(op,extra={}){
  const session=online||read('room')
- const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,token:session?.token,code:session?.code,v:session?.v,playerId:user.playerId,name:user.name,avatar:user.avatar,outfit:user.outfit,accessory:user.accessory||0,...(op==="create"&&extra.private?{decor:placedDecor(user),style:user.houseStyle}:{}),...(op==="poll"&&online?.private&&!state?world?.pos?.():{}),...extra})})
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,token:session?.token,code:session?.code,v:session?.v,playerId:user.playerId,name:user.name,avatar:user.avatar,outfit:user.outfit,accessory:user.accessory||0,...(op==="create"&&extra.private?{tank:user.tank,decor:placedDecor(user),style:user.houseStyle}:{}),...(op==="poll"&&online?.private&&!state?world?.pos?.():{}),...extra})})
  const data=await r.json();if(data.error)throw Error(data.error);return data
 }
 async function sync(op,extra,silent=false){
@@ -514,7 +643,7 @@ async function sync(op,extra,silent=false){
    const endedWhileWatching=!r.inGame&&watching
    if(!r.inGame){state=null;watching=false}
    if(r.inGame&&op==='join'){
-    msg('Permainan sedang berlangsung, klik Nonton meja untuk melihat')
+    msg('Ronde berlangsung. Pilih Nonton.')
    }
    if(endedWhileWatching||place!==2||!$('#floor')||op==='join'||op==='resume'||op==='backHouse'){
     dlg.close();visit(2)
@@ -556,9 +685,37 @@ function card(c,act='',extra=''){
  return btn(act,label(c).slice(0,-1)+'<span>'+label(c).slice(-1)+'</span>'+(rank(c)===state.j?'<small>Jkr</small>':''),'card '+([1,2].includes(suit(c))?'red ':'')+extra,!act)
 }
 const back=()=>cardArt(user.skin)
+// Reuse the same textile as the room, seen from directly overhead.
+const gameRug=document.createElement('canvas')
+let rugColor=null
+const rugResize=new ResizeObserver(([{contentRect:{width,height}}])=>{
+ if(!width||!height)return
+ const ratio=Math.min(devicePixelRatio,2)
+ gameRug.width=Math.round(width*ratio)
+ gameRug.height=Math.round(height*ratio)
+ const ctx=gameRug.getContext('2d')
+ houseRug(ctx,rugColor,true)
+ ctx.beginPath();ctx.rect(0,0,gameRug.width,gameRug.height)
+ texture(ctx,'pile',ratio*.5)
+})
+function mountRug(){
+ const home=online?.private||(!online&&place===2)
+ const style=online?.private?online.style:user.houseStyle
+ const color=home?(houseStyles.rug[style?.rug]||houseStyles.rug[0])[2]:null
+ if(color!==rugColor){
+  rugColor=color
+  rugResize.unobserve(gameRug)
+ }
+ $('.table').classList.toggle('atHome',!!home)
+ if(!home)return
+ $('.table .felt').append(gameRug)
+ rugResize.observe(gameRug)
+}
 function renderSpectator(s){
  world?.();world=null;state=null
- root.innerHTML=spectatorHTML({s,avatar,esc,btn})
+ syncAudio()
+ paintTable(root,spectatorHTML({s,avatar,esc,btn}),s.round)
+ mountRug()
 }
 const quickEmotes=['Halo!','Tunggu bentar','Cepetan!','Ceki nih!','Dikit lagi!','Kacau kartunya','Hoki banget!','Waduh!','Mantap!','GG!']
 function render(s){
@@ -571,14 +728,20 @@ function render(s){
  }
  world?.();world=null
  const before=capture(),prev=state;state=s
+ syncAudio()
  const p=s.players[s.me],mine=s.turn===s.me,draw=s.phase==='draw',end=s.phase==='end',turn=s.players[s.turn]
  if(!mine||s.phase==='ceki'||prev?.phase!==s.phase||prev?.turn!==s.turn){selected=null;picks=[]}
  if(end){
   const r=s.rules||DEFAULT_RULES
   let reward=s.winner===s.me?32:12
-  const enteringEnd=!prev||prev.phase!=='end'
+  const advancement=finishLevelRound(user,s,prev)
+  const enteringEnd=!!advancement
+  let awards=''
   if(enteringEnd){
-   sound(s.winner===s.me?'win':'end');user.rounds++
+   sound(s.winner===s.me?'win':'end')
+   const {level,current,next,remaining,gained,bonus}=advancement
+   const status=gained?'Level '+level+' - '+current.title+(current.gift?'<br>Sekarang kamu bisa menantang '+current.gift+'.':''):next?remaining+' ronde lagi ke level '+(level+1):''
+   if(status||bonus)awards+='<small class="levelResult">'+status+(bonus?' Hadiah level +'+bonus+' koin':'')+'</small>'
    user.lastMatch={won:s.winner===s.me,champ:s.champ===s.me,bust:!!p.bust,caught:!!p.caught,round:s.round,at:Date.now()}
    if(s.winner===s.me){
     user.wins=(user.wins||0)+1
@@ -586,10 +749,17 @@ function render(s){
     if(s.revealedCover!=null&&rank(s.revealedCover)===s.j)user.jokerCloses=(user.jokerCloses||0)+1
    }
    if(s.champ===s.me){user.matchWins=(user.matchWins||0)+1;reward+=50}
-   user.coins+=reward;save('profile',user)
+   const result=!online&&recordRound(user,s,now())
+   if(result){
+    reward+=result.bonus
+    const oyen=s.players.findIndex(p=>p.rivalId===3)
+    if(oyen>0)awards+='<small>Oyen — '+(s.winner===0?'Lah, kok bisa? Sekali lagi, yuk!':s.winner===oyen?'Hehe, hati-hati buang kartu!':'Seru juga ronde ini!')+'</small>'
+    if(result.news.length)awards+='<small>+'+result.bonus+' koin — '+result.news.join(' — ')+'</small>'
+   }
+   user.coins+=reward;reward+=bonus;save('profile',user)
    if(!online)localNextAt=Date.now()+25000
   }else if(s.champ===s.me)reward+=50
-  const nextLabel=online?.iAmReady?'Menunggu pemain lain ('+online.readyCount+'/'+online.readyTotal+')':(s.champ!=null?'Lanjut (Main lagi)':'Lanjut')
+  const nextLabel=online?.iAmReady?'Menunggu pemain lain':(s.champ!=null?'Main lagi':'Lanjut')
   const initSec=online?(online.nextAt?Math.max(0,Math.ceil((online.nextAt-Date.now()-offset)/1000))+'d':'…'):(localNextAt?Math.max(0,Math.ceil((localNextAt-Date.now())/1000))+'d':'25d')
   const metaHTML='Lanjut otomatis dalam <b id="nextClock">'+initSec+'</b>'+(online?' (Siap '+online.readyCount+'/'+online.readyTotal+')':'')
   if(!enteringEnd&&$('.result')){
@@ -600,23 +770,24 @@ function render(s){
   }
   const cover=s.revealedCover
   const proof=s.catchReveal?captureRecap(s,esc):''
-  const scores='<div class="result"><section><small>RONDE '+s.round+' (+'+reward+' koin)</small><h2>'+esc(s.champ!=null?s.players[s.champ].name+' menang pertandingan!':s.note)+'</h2>'+(p.turns!=null?'<p class="turnSummary">'+p.turns+' giliranmu'+(p.firstRivalCeki!=null?' (Ceki lawan pertama setelah '+p.firstRivalCeki+' giliranmu)':' (Lawan belum Ceki)')+'</p>':'')+roundTable(s,esc)+'<p>Target '+r.targetScore+' poin, '+(r.allowNegativeScore?'skor boleh minus':'skor minimal 0')+'</p><p class="nextCountdown" id="nextMeta">'+metaHTML+'</p><div class="stack">'+btn('next',nextLabel,'primary',!!online?.iAmReady)+(online?.private?btn('backHouse','Kembali ke rumah')+btn('leave','Keluar dari rumah'):btn('leave','Kembali ke kampung'))+'</div></section></div>'
+  const scores='<div class="result"><section><small>RONDE '+s.round+' (+'+reward+' koin)</small>'+matchResult(s,esc)+awards+roundTable(s,esc)+(s.champ==null?'<p>Target '+(r.allowNegativeScore?'±':'')+r.targetScore+'</p>':'')+'<p class="nextCountdown" id="nextMeta">'+metaHTML+'</p><div class="stack">'+btn('next',nextLabel,'primary',!!online?.iAmReady)+(online?.private?btn('backHouse','Kembali ke rumah')+btn('leave','Keluar dari rumah'):btn('leave','Kembali ke kampung'))+'</div></section></div>'
+  const showReward=()=>{if(enteringEnd)collectReward(user,{kind:'coin',amount:reward})}
   pendingScores=scores
   if(!enteringEnd&&$('.closingScene'))return
   dlg.close()
   document.querySelectorAll('.flyingBack').forEach(el=>el.remove())
   if(cover!=null&&enteringEnd&&$('.table')&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   animateClose(root,s,paper(s,cover),back(),esc(s.note),proof,()=>pendingScores,countdown)
-  }else root.innerHTML=scores
+   animateClose(root,s,paper(s,cover),back(),esc(s.note),proof,()=>pendingScores,()=>{countdown();showReward()})
+  }else{root.innerHTML=scores;showReward()}
   countdown()
   return
  }
  const hand=ordered(p.hand,s,(online?.code||'local')+'-'+s.round+'-'+s.pile[0],quickSort)
  quickSort=false
  const emotes=online?(online.private?online.members.filter(m=>m.seated):online.members).map(m=>m.emote||''):s.players.map((_,k)=>k===0&&localEmote&&Date.now()<localEmote.until?localEmote.text:'')
- root.innerHTML=tableHTML({s,p,mine,manualBot:!online&&!mine&&read('botTempo')==='step',draw,turn,selected,picks,btn,avatar,back,esc,card,hand,emotes})
+ paintTable(root,tableHTML({s,p,mine,manualBot:!online&&!mine&&read('botTempo')==='step',draw,turn,selected,picks,btn,avatar,back,esc,card,hand,emotes,showPoints}),s.round)
  $('.table .navRight').insertAdjacentHTML('afterbegin',speakerButton())
- $('.table').classList.toggle('atHome',!!online?.private)
+ mountRug()
  $('.table').dataset.phase=mine?s.phase:'waiting'
  document.documentElement.style.setProperty('--motif',motif(user.skin))
  if(dlg.open&&dlg.dataset.kind==='keep'){
@@ -633,8 +804,8 @@ let afterLesson=null
 function introduceRemi(proceed){
  if(user.rounds||read(lessonKey()))return proceed()
  afterLesson=proceed
- show('Sudah biasa main remi?', '<p>Latihan bersama Mochi dari ambil kartu sampai tutup ronde. Skor pertandinganmu tetap aman.</p><div class="stack">'+
-  btn('lesson0','Aku pemula, ajari aku','primary')+btn('lessonSkip','Aku sudah jago, lewati')+'</div>','lesson')
+ show('Mau latihan dulu?', '<p>Skor latihan tidak dihitung.</p><div class="stack">'+
+  btn('lesson0','Latihan bersama Oyen','primary')+btn('lessonSkip','Lanjut tanpa latihan')+'</div>','lesson')
 }
 function teachVillage(force=false){
  const key='villageTutorial:'+user.playerId
@@ -643,12 +814,53 @@ function teachVillage(force=false){
  villageLesson(world,skip=>{
   root.inert=false
   save(key,true)
-  if(!skip){story('journal');msg('Misi Mochi selesai! Di sini kamu bisa melihat jadwal warga.')}
+  if(!skip){story('journal');msg('Misi Mochi selesai.')}
  })
 }
+// Keep the actual controls so Back restores drafts, open sections and scroll position.
+function rememberMenu(a){
+ const kind=dlg.dataset.kind
+ if(!dlg.open)return
+ // Switching between a challenge and the same chat must not grow the back stack.
+ if(kind==='conversation'&&/^(duel|chat)\d+$/.test(a)&&menuHistory.at(-1)?.kind==='conversation'){
+  menuHistory.pop()
+  return
+ }
+ if(kind==='villageOptions'&&['records','journal','help','leaderboard'].includes(a)||kind==='profile'&&a==='openCloud'||
+    kind==='wallet'&&['collection','wardrobe'].includes(a)||
+    kind==='homeItems'&&['fishList','decor','wardrobe','tv'].includes(a)||
+    kind==='directory'&&a.startsWith('resident')||
+    kind==='records'&&a.startsWith('duel')||
+    kind==='conversation'&&(a==='journal'||a.startsWith('duel')||a.startsWith('chat'))||
+    kind==='houseLobby'&&a==='private'){
+  menuHistory.push({kind,nodes:[...dlg.childNodes],scroll:dlg.scrollTop,focus:document.activeElement})
+ }
+}
 async function action(a){
+ if(a==='menuBack'){
+  const previous=menuHistory.pop()
+  if(!previous)return
+  if(previous.kind==='wallet'||previous.kind==='homeItems'||previous.kind==='directory')return action(previous.kind)
+  if(previous.kind==='houseLobby')afterLesson=null
+  dlg.dataset.kind=previous.kind
+  dlg.replaceChildren(...previous.nodes)
+  dlg.scrollTop=previous.scroll
+  previous.focus?.focus({preventScroll:true})
+  return
+ }
+ if(a!=='leaderboard')rememberMenu(a)
+ if(a==='claimLevels'){
+  const coins=claimLevels(user)
+  if(coins){save('profile',user);refreshWallet();msg('+'+coins+' koin')}
+  dlg.querySelector('.levelCard').outerHTML=levelCard()
+  return
+ }
+ if(a==='houseLobby')return lobby(true)
+ if(a==='post'){afterLesson=null;return lobby()}
+ if(challenge.handle(a))return
  if(a==='villageLesson'){dlg.close();closeMenu();return teachVillage(true)}
  if(a==='lesson0'||a==='lessonSkip'){
+  if(dlg.dataset.kind==='post')afterLesson=()=>lobby()
   const proceed=afterLesson
   afterLesson=null
   practicing=a==='lesson0'
@@ -658,16 +870,16 @@ async function action(a){
    practicing=false
    root.inert=!startMenu.hidden
    startMenu.inert=false
-   if(proceed)save(lessonKey(),skip?'skip':'beginner')
+   if(proceed||!skip)save(lessonKey(),skip?'skip':'beginner')
    pauseOffline()
-   if(!skip)msg('Latihan selesai! Kamu berhasil menutup ronde.')
+   if(!skip)msg('Latihan selesai!')
    return proceed?.()
   }
   if(!practicing)return finish(true)
   root.inert=startMenu.inert=true
   return remiLesson(user,{btn,avatar,back,esc,card},finish)
  }
- if(['public','private','list'].includes(a)&&!user.rounds&&!read(lessonKey()))return introduceRemi(()=>action(a))
+ if(a==='private'&&!user.rounds&&!read(lessonKey()))return introduceRemi(()=>action(a))
  if(a==='continueGame'||a==='startRemi'){
   closeMenu()
   if(a==='startRemi')world?.go(1)
@@ -685,9 +897,9 @@ async function action(a){
  }
  if(a==='watch'&&online?.spectate){watching=true;renderSpectator(online.spectate);return}
  if(a==='unwatch'){watching=false;visit(2);return}
- if(a==='emoteMenu'){show('Sapa cepat','<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">'+quickEmotes.map((t,i)=>btn('sendEmote'+i,t)).join('')+'</div>',state&&state.phase!=='end'?'keep':'');return}
+ if(a==='emoteMenu'){show('Kirim sapaan','<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px">'+quickEmotes.map((t,i)=>btn('sendEmote'+i,t)).join('')+(user.league?.badges?.includes(3)?btn('sendEmote10',avatar(8)+' Oyen'):'')+'</div>',state&&state.phase!=='end'?'keep':'');return}
  if(a.startsWith('sendEmote')){
-  dlg.close();const t=quickEmotes[+a.slice(9)]
+  dlg.close();const t=a==='sendEmote10'&&user.league?.badges?.includes(3)?'[Oyen]':quickEmotes[+a.slice(9)]
   if(!t)return
   if(online)await sync('emote',{text:t})
   else if(state&&state.phase!=='end'){
@@ -703,10 +915,14 @@ async function action(a){
   if(p.inside===8)return story('talk'+i)
   return show(n.name,'<p>'+(p.inside==null?'Dalam perjalanan ke '+names[p.to]:'Sedang di '+names[p.inside])+'.</p>'+btn('meet'+i,'Susul '+n.name,'primary wide'))
  }
- if(a==='homeItems')return show('Rumah','<div class="stack">'+btn('decor','Perabot')+btn('wardrobe','Lemari')+(placedDecor(user).includes(1)?btn('tv','Televisi'):'')+'</div>')
+ if(a==='homeItems')return show('Rumah','<div class="stack">'+(placedDecor(user).includes(5)?btn('fishList','Akuarium'):'')+btn('decor','Perabot')+btn('wardrobe','Lemari')+(placedDecor(user).includes(1)?btn('tv','Televisi'):'')+'</div>','homeItems')
  if(story(a)||economy.act(a,place))return
  if(a==='outside'){
-  if(online)return show('Keluar dari rumah?',btn('leave','Tinggalkan undangan','primary'))
+  if(online){
+   show('Keluar dari rumah?',btn('leave','Tinggalkan undangan','primary'))
+   dlg.querySelector('[data-a=leave]').focus()
+   return
+  }
   return home()
  }
  if(a.startsWith('seat')){world?.go(+a.slice(4));return}
@@ -724,11 +940,29 @@ async function action(a){
   if(state?.turn===state?.me&&state?.phase==='discard'&&state.took&&wouldBust(state.players[state.me].hand.length,state.rules||DEFAULT_RULES))await move('discard',+a.slice(4),true)
   return
  }
+ if(a==='togglePoints'&&state&&state.phase!=='end'){
+  showPoints=!showPoints
+  const hud=$('.table .selfHud')
+  if(hud){
+   hud.classList.toggle('open',showPoints)
+   hud.querySelector('.myAvatar')?.setAttribute('aria-expanded',String(showPoints))
+  }
+  return
+ }
  if(a==='melds'&&state&&state.phase!=='end'){show('Kartu turun',tableDetails(state,esc,avatar),'keep');return}
  if(a==='scores'&&state&&state.phase!=='end'){show('Tabel skor',standings(state,esc,avatar,!!online),'keep');countdown();return}
  if(a==='sort'){sound('fan');quickSort=true;render(state)}
- else if(a==='sound')audioSettings(updateSpeakers)
+ else if(a==='options')show('Menu kampung',btn('records',icon('trophy')+'Rekor & misi','wide')+btn('leaderboard',icon('people')+'Peringkat kampung','wide')+btn('journal',icon('mission')+'Jadwal kampung','wide')+btn('help',icon('help')+'Cara main','wide')+btn('sound',icon(silent()?'silent':'sound')+'Pengaturan suara','wide'),'villageOptions')
+ else if(a==='audioBack')$('#audioPanel').close()
+ else if(a==='sound'){
+  const nested=!startMenu.hidden||dlg.open&&dlg.dataset.kind==='villageOptions'
+  audioSettings(updateSpeakers)
+  const panel=$('#audioPanel')
+  panel.querySelector('.postBack')?.remove()
+  if(nested)panel.querySelector('h2').insertAdjacentHTML('afterend',btn('audioBack',icon('arrow',16)+'Kembali','postBack'))
+ }
  else if(a==='tour'){
+  effect('map')
   const mx=x=>((x+1280)/2560)*360,my=y=>((y+780)/1560)*230
   const curPos=place>=0&&mapSites[place]?{x:mapSites[place].x,y:mapSites[place].y+28}:world?.pos?.()||{x:0,y:41}
   const plotSvg=worldPlots.map(([px,py])=>{
@@ -742,24 +976,27 @@ async function action(a){
   })
   const roadLayer=(stroke,width)=>roadPts.map(p=>'<polyline points="'+p+'" fill="none" stroke="'+stroke+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>').join('')+'<ellipse cx="'+mx(0).toFixed(1)+'" cy="'+my(0).toFixed(1)+'" rx="21" ry="10" fill="'+stroke+'"/>'
   const streamPts=[]
-  for(let y=-5;y<=785;y+=20)streamPts.push(mx(worldStream(y)).toFixed(1)+','+my(y).toFixed(1))
+  for(let y=-800;y<=800;y+=20)streamPts.push(mx(worldStream(y)).toFixed(1)+','+my(y).toFixed(1))
   const streamPoly=streamPts.join(' ')
   const streamLayer='<polyline points="'+streamPoly+'" fill="none" stroke="#8e6847" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+streamPoly+'" fill="none" stroke="#4a8f83" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><polyline points="'+streamPoly+'" fill="none" stroke="#70bfb3" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>'
   const bridgesSvg=worldBridges.map(by=>{
-   const bx=mx(worldStream(by)),byp=my(by)
-   return '<rect x="'+(bx-12).toFixed(1)+'" y="'+(byp-5).toFixed(1)+'" width="24" height="10" rx="2" fill="#d9975c" stroke="#4a302a" stroke-width="1.4"/><line x1="'+(bx-6).toFixed(1)+'" y1="'+(byp-4.5).toFixed(1)+'" x2="'+(bx-6).toFixed(1)+'" y2="'+(byp+4.5).toFixed(1)+'" stroke="#8a522a" stroke-width="1"/><line x1="'+bx.toFixed(1)+'" y1="'+(byp-4.5).toFixed(1)+'" x2="'+bx.toFixed(1)+'" y2="'+(byp+4.5).toFixed(1)+'" stroke="#8a522a" stroke-width="1"/><line x1="'+(bx+6).toFixed(1)+'" y1="'+(byp-4.5).toFixed(1)+'" x2="'+(bx+6).toFixed(1)+'" y2="'+(byp+4.5).toFixed(1)+'" stroke="#8a522a" stroke-width="1"/>'
+   const bx=mx(worldStream(by)),byp=my(by),half=bridgeHalf(by)*230/1560
+   return '<rect x="'+(bx-12).toFixed(1)+'" y="'+(byp-half).toFixed(1)+'" width="24" height="'+(2*half).toFixed(1)+'" rx="2" fill="#d9975c" stroke="#4a302a" stroke-width="1.4"/><line x1="'+(bx-6).toFixed(1)+'" y1="'+(byp-half+.5).toFixed(1)+'" x2="'+(bx-6).toFixed(1)+'" y2="'+(byp+half-.5).toFixed(1)+'" stroke="#8a522a" stroke-width="1"/><line x1="'+bx.toFixed(1)+'" y1="'+(byp-half+.5).toFixed(1)+'" x2="'+bx.toFixed(1)+'" y2="'+(byp+half-.5).toFixed(1)+'" stroke="#8a522a" stroke-width="1"/><line x1="'+(bx+6).toFixed(1)+'" y1="'+(byp-half+.5).toFixed(1)+'" x2="'+(bx+6).toFixed(1)+'" y2="'+(byp+half-.5).toFixed(1)+'" stroke="#8a522a" stroke-width="1"/>'
   }).join('')
   const dots=mapSites.map((s,i)=>{
    const px=mx(s.x),py=my(s.y),open=isShopOpen(i)
    const fill=place===i?'#ffbf4e':open?'#fff6dc':'#dfd3c0'
    const dash=open?'':' stroke-dasharray="2.5 2"'
-   const ly=py>205?py-14:py+19
+   const ly=i===1?py-14:py>205?py-14:py+19
    return '<g class="mmPin" data-a="go'+i+'" style="cursor:pointer"><circle cx="'+px.toFixed(1)+'" cy="'+py.toFixed(1)+'" r="10" fill="'+fill+'" stroke="#4a302a" stroke-width="2"'+dash+'/><text x="'+px.toFixed(1)+'" y="'+(py+3.5).toFixed(1)+'" text-anchor="middle" font-size="9.5" font-weight="900" fill="#4a302a">'+(i+1)+'</text><text x="'+px.toFixed(1)+'" y="'+ly.toFixed(1)+'" text-anchor="middle" font-size="8.5" font-weight="900" fill="#3a241b" stroke="#fff7e2" stroke-width="3" stroke-linejoin="round" paint-order="stroke">'+s.title+'</text></g>'
   }).join('')
+  const people=world?.mapPeople?.()
+  const visitors=(people?.visitors||[]).map(([x,y])=>'<circle cx="'+mx(x)+'" cy="'+my(y)+'" r="3.1" fill="#713e89" stroke="white" pointer-events="none"/>').join('')
+  const exits=worldRoads.slice(0,3).flatMap(r=>[1,-1].map(d=>'<path transform="translate('+(180+d*171)+' '+my(r[1])+') scale('+d+' 1)" d="M-4 -4L2 0L-4 4" stroke="#814427" stroke-width="2.5" stroke-linecap="round" fill="none"/>')).join('')
   const npcs=residents.map((n,i)=>{
    const rt=routine(i),sa=mapSites[rt.from],sb=mapSites[rt.to]
-   const nx=rt.inside!=null?sa.x+62:sa.x+(sb.x-sa.x)*rt.progress
-   const ny=rt.inside!=null?sa.y-42:sa.y+(sb.y-sa.y)*rt.progress
+   const nx=rt.inside==null&&people?people.residents[i][0]:rt.inside!=null?sa.x+62:sa.x+(sb.x-sa.x)*rt.progress
+   const ny=rt.inside==null&&people?people.residents[i][1]:rt.inside!=null?sa.y-42:sa.y+(sb.y-sa.y)*rt.progress
    return '<circle cx="'+mx(nx).toFixed(1)+'" cy="'+my(ny).toFixed(1)+'" r="4.2" fill="#4f997f" stroke="#fff" stroke-width="1.3" pointer-events="none"><title>'+n.name+'</title></circle>'
   }).join('')
   const ux=mx(curPos.x),uy=my(curPos.y)
@@ -767,26 +1004,29 @@ async function action(a){
   const nearPinAbove=mapSites.some(s=>Math.abs(mx(s.x)-ux)<28&&uy-my(s.y)>0&&uy-my(s.y)<40)
   const lRectY=uy<30||nearPinAbove?uy+10:uy-24
   const lTextY=lRectY+10.2
-  const svg='<svg viewBox="0 0 360 230" style="width:100%;border-radius:14px;border:2px solid #4a302a;background:#c5d896;display:block;margin-bottom:8px">'+plotSvg+roadLayer('#b9935d',11)+roadLayer('#edd2a1',8.5)+streamLayer+bridgesSvg+dots+npcs+'<circle cx="'+ux.toFixed(1)+'" cy="'+uy.toFixed(1)+'" r="6" fill="#df4c55" stroke="#fff" stroke-width="2" pointer-events="none"/><rect x="'+(lx-19).toFixed(1)+'" y="'+lRectY.toFixed(1)+'" width="38" height="14.5" rx="7.2" fill="#c6343e" stroke="#fff" stroke-width="1.3" pointer-events="none"/><text x="'+lx.toFixed(1)+'" y="'+lTextY.toFixed(1)+'" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff" pointer-events="none">Kamu</text></svg>'
-  show('Peta Kampung Kucing',svg+'<small style="display:block;margin-bottom:6px">● <b style="color:#df4c55">Merah</b>: Kamu, ● <b style="color:#4f997f">Hijau</b>: Warga. Ketuk tujuan:</small><div class="stack">'+names.map((n,i)=>btn('go'+i,icon('map')+'<span>'+(i+1)+'. '+n+(isShopOpen(i)?'':' (Tutup)')+'</span>'+icon('arrow'),'option')).join('')+'</div>')
+  const svg='<svg viewBox="0 0 360 230" style="width:100%;border-radius:14px;border:2px solid #4a302a;background:#c5d896;display:block;margin-bottom:8px">'+plotSvg+roadLayer('#b9935d',11)+roadLayer('#edd2a1',8.5)+streamLayer+bridgesSvg+exits+visitors+dots+npcs+'<circle cx="'+ux.toFixed(1)+'" cy="'+uy.toFixed(1)+'" r="6" fill="#df4c55" stroke="#fff" stroke-width="2" pointer-events="none"/><rect x="'+(lx-19).toFixed(1)+'" y="'+lRectY.toFixed(1)+'" width="38" height="14.5" rx="7.2" fill="#c6343e" stroke="#fff" stroke-width="1.3" pointer-events="none"/><text x="'+lx.toFixed(1)+'" y="'+lTextY.toFixed(1)+'" text-anchor="middle" font-size="8.5" font-weight="900" fill="#fff" pointer-events="none">Kamu</text></svg>'
+  show('Peta kampung',svg+'<small style="display:block;margin-bottom:8px"><b style="color:#bb3835">Kamu</b> / <b style="color:#347357">Warga</b> / <b style="color:#713e89">Pengunjung</b></small><div class="stack">'+names.map((n,i)=>btn('go'+i,icon('map')+'<span>'+(i+1)+'. '+n+(isShopOpen(i)?'':' (Tutup)')+'</span>'+icon('arrow'),'option')).join('')+'</div>')
  }
  else if(a.startsWith('go')){const dest=+a.slice(2);dlg.close();if(place>=0&&!online){home();setTimeout(()=>world?.go(dest),60)}else world?.go(dest)}
  else if(a==='profile'){
-  const stats=[['Ronde',user.rounds],['Menang',user.wins],['Juara',user.matchWins],['Ceki',user.cekiCatches],['Misi',user.questsDone]]
-  const record='<dl class="pocketStats">'+stats.map(([label,n])=>'<div><dt>'+label+'</dt><dd>'+(Number(n)||0)+'</dd></div>').join('')+'</dl>'
-  show('Karakter','<div class="avatars">'+[0,1,2,3,4,5,6,7].map(i=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')+'</div><label>Nama<input id="name" maxlength="14" value="'+esc(user.name)+'"></label>'+record+'<div style="background:#fff9eb;border:1px solid #d5b47c;border-radius:12px;padding:10px 12px;margin:10px 0"><small style="display:block">'+(authToken?icon('cloud',14)+' <b>Akun Cloud aktif</b>':icon('alert',14)+' Belum terhubung ke Cloud')+'</small><small style="display:block">ID Pemain: <b>'+esc(user.playerId)+'</b></small><small style="display:block">Kode Rumah: <b>'+esc(user.houseCode)+'</b></small></div>'+btn('copyHouse','Salin kode rumah','wide')+btn('save','Simpan','primary wide')+(authToken?btn('logout','Keluar Akun','wide'):btn('openCloud','Simpan ke Akun Cloud','wide'))+btn('friends','Daftar Teman','wide')+btn('decor','Isi rumah','wide')+btn('leaderboard','Papan Peringkat','wide'))
+  const cats=Array.from({length:8},(_,i)=>btn('avatar'+i,avatar(i),i===user.avatar?'primary':'')).join('')
+  const account=authToken?btn('logout','Keluar dari akun','wide'):btn('openCloud','Hubungkan akun','wide')
+  show('Profil',levelCard()+'<div class="avatars">'+cats+'</div><label>Nama<input id="name" maxlength="14" value="'+esc(user.name)+'"></label>'+
+   btn('save','Simpan profil','primary wide')+'<details class="accountInfo"><summary>Akun dan rumah</summary>'+
+   '<p>ID pemain – '+esc(user.playerId)+'<br>Kode rumah – '+esc(user.houseCode)+'</p>'+btn('copyHouse','Salin tautan rumah','wide')+account+'</details>','profile')
+  dlg.querySelectorAll('.avatars button').forEach((b,i)=>b.setAttribute('aria-label','Kucing '+(i+1)))
  }
  else if(a==='friends')await openFriends()
  else if(a==='copyId'){try{await navigator.clipboard.writeText(user.playerId);msg('ID '+user.playerId+' tersalin')}catch{msg('ID '+user.playerId)}}
  else if(a==='addFriend'){
   const query=($('#friendQuery')?.value||'').trim()
-  if(!query)return msg('Masukkan username atau ID Pemain')
+  if(!query)return msg('Masukkan nama atau ID pemain')
   const f=await api('friend_find',{query})
   if(!Array.isArray(user.friends))user.friends=[]
   if(user.friends.includes(f.playerId))return msg(f.name+' sudah ada di daftar teman')
   user.friends=[...user.friends,f.playerId].slice(0,50)
   save('profile',user)
-  msg('Berhasil menambah teman: '+f.name)
+  msg('Teman baru: '+f.name)
   await openFriends()
  }
  else if(a.startsWith('delFriend:')){
@@ -823,13 +1063,16 @@ async function action(a){
   authToken=null;setCookie('remi_auth','',0);localStorage.removeItem('authToken');localStorage.removeItem('profile');localStorage.removeItem('room')
   clearTimeout(cloudTimer)
   for(const key of Object.keys(user))delete user[key]
-  Object.assign(user,{quests:{}},{name:'',avatar:0,rounds:0,skin:0,registered:false,playerId:'PLR-'+hex(3),houseCode:hex(3),coins:25,fruit:0,bag:0,bagItems:[],trees:{},cool:{},outfit:0,decor:[],hiddenDecor:[],outfits:[],friends:[],wins:0,matchWins:0,cekiCatches:0,jokerCloses:0,questsDone:0,houseStyle:{wall:0,floor:0,rug:0},walls:[0],floors:[0],rugs:[0],skins:[0]})
+  Object.assign(user,{quests:{},league:{}},{name:'',avatar:0,rounds:0,skin:0,registered:false,playerId:'PLR-'+hex(3),houseCode:hex(3),coins:25,fruit:0,fish:[],tank:[],bag:0,bagItems:[],trees:{},cool:{},outfit:0,decor:[],hiddenDecor:[],outfits:[],friends:[],wins:0,matchWins:0,cekiCatches:0,jokerCloses:0,questsDone:0,houseStyle:{wall:0,floor:0,rug:0},walls:[0],floors:[0],rugs:[0],skins:[0]})
   home();showMenu()
  }
  else if(a==='leaderboard'){
+  const origin=dlg.querySelector('h2')
   const data=await api('leaderboard')
+  if(!dlg.open||!origin?.isConnected)return
+  if(dlg.dataset.kind==='villageOptions')rememberMenu('leaderboard')
   const rows=(data.list||[]).map((p,i)=>'<div class="merch"><b>'+(i+1)+'. '+esc(p.name)+'</b><small>'+icon('trophy',14)+' '+p.matchWins+', Menang '+p.wins+', '+coin+p.coins+'</small></div>').join('')||'<p>Belum ada data pemain.</p>'
-  show('Papan Peringkat Kampung',rows)
+  show('Peringkat kampung',rows)
  }
  else if(a.startsWith('avatar')){$('.avatars .primary').classList.remove('primary');$('[data-a='+a+']').classList.add('primary')}
  else if(a==='signup'){
@@ -854,10 +1097,10 @@ async function action(a){
   home();if(!pendingInvite)teachVillage()
   if(pendingInvite){const c=pendingInvite;pendingInvite=null;show('Undangan '+c,btn('room'+c,'Gabung meja','primary'))}
  }
- else if(a==='copyHouse'){try{await navigator.clipboard.writeText(location.origin+'/?room='+user.houseCode);msg('Kode rumah '+user.houseCode+' tersalin')}catch{msg('Kode rumah '+user.houseCode)}}
+ else if(a==='copyHouse'){try{await navigator.clipboard.writeText(location.origin+'/?room='+user.houseCode);msg('Tautan rumah tersalin')}catch{msg('Kode rumah '+user.houseCode)}}
  else if(a==='save'){user.avatar=+$('.avatars .primary').dataset.a.at(-1);user.name=$('#name').value.trim()||'Tamu';save('profile',user);home()}
  else if(a==='tableConfig'&&online?.private&&online.me===online.host){
-  show('Atur meja','<label>Pemain di meja<select id="size">'+[2,3,4,5,6,7,8].map(n=>'<option value="'+n+'"'+(online.size===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Jumlah dek<select id="decks">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(online.decks===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label><small id="stock"></small>'+rulesFormHTML(online.rules||user.houseRules||DEFAULT_RULES)+btn('saveConfig','Simpan meja','primary wide'))
+  show('Atur meja','<label>Pemain di meja<select id="size">'+[2,3,4,5,6,7,8].map(n=>'<option value="'+n+'"'+(online.size===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label><label>Jumlah dek<select id="decks">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(online.decks===n?' selected':'')+'>'+n+'</option>').join('')+'</select></label><small id="stock"></small>'+rulesFormHTML(online.rules||user.houseRules||DEFAULT_RULES)+btn('saveConfig','Simpan pengaturan','primary wide'))
   bindDeckSize();bindRulesForm()
  }
  else if(a==='saveConfig'){
@@ -868,7 +1111,7 @@ async function action(a){
  else if(a==='lobby'){world?.go(1)}
  else if(a==='help'){
   afterLesson=null
-  show('Cara main',(user.registered&&world?.guideCat?btn('villageLesson','Latihan di kampung','wide'):'')+(!online?btn('lesson0','Belajar remi bersama Mochi','primary wide'):'')+guide(state?.rules||online?.rules||DEFAULT_RULES),state&&state.phase!=='end'?'keep':'')
+  show('Cara main',(user.registered&&world?.guideCat?btn('villageLesson','Latihan di kampung','wide'):'')+(!online?btn('lesson0','Belajar remi bersama Oyen','primary wide'):'')+guide(state?.rules||online?.rules||DEFAULT_RULES),state&&state.phase!=='end'?'keep':'guide')
  }
  else if(['offline','public','private'].includes(a))setup(a)
  else if(a.startsWith('start-')){
@@ -876,8 +1119,13 @@ async function action(a){
   if(a==='start-offline'){
    save('botTempo',$('#tempo').value)
    save('customRules',rules)
-   const botNames=['','Mochi','Oyen','Cimol','Boba','Cemong','Milo','Poci']
-   local=deal(Array.from({length:size},(_,i)=>i?{name:botNames[i],avatar:(i+user.avatar)%8,bot:true}:user),decks,1,rules)
+   const ids=$('#size').dataset.ids?.split(',').map(Number)
+   const ranked=!!ids&&$('#size').dataset.practice!=='1'
+   if(ranked&&!challenge.valid(ids)){challenge.handle('roster');return msg('Undangan berakhir. Pilih lawan lagi.')}
+   if(ids?.some(i=>!canChallenge(user,i)))return challenge.handle('roster')
+   const opponents=ids||quickOpponents(user,size)
+   local=deal([user,...opponents.map(i=>opponent(i,ranked))],decks,1,rules)
+   if(ranked)challenge.clear(ids)
    dlg.close();offline()
   }else{
    if(a==='start-private'){user.houseSize=size;user.houseDecks=decks;user.houseRules=rules;save('profile',user)}
@@ -885,19 +1133,19 @@ async function action(a){
    await sync('create',{size,decks,rules,private:a==='start-private',...(a==='start-private'?{houseCode:user.houseCode}:{})})
   }
  }else if(a==='resume'){dlg.close();if(local.phase==='end'&&local.champ==null)local=deal(local.players,local.decks,local.round+1,local.rules||DEFAULT_RULES);local.deadline=Date.now()+TURN_MS;local.players[0].outfit=user.outfit;offline()}
- else if(a==='join')show('Masuk Rumah Teman','<p>Rumah teman hanya bisa dimasuki dengan kode atau link undangan.</p><input id="code" maxlength="120" placeholder="Kode (6 karakter) atau link undangan">'+btn('enter','Masuk','primary wide'))
+ else if(a==='join'){effect('knock');show('Rumah teman','<input id="code" maxlength="120" placeholder="Kode 6 karakter atau tautan undangan">'+btn('enter','Masuk rumah','primary wide'))}
  else if(a==='enter'){
   const raw=($('#code')?.value||'').trim()
   const m=raw.match(/[?&]room=([a-f0-9]{6})\b/i)
   const code=(m?m[1]:raw).toUpperCase()
-  if(!code)return msg('Masukkan kode rumah atau link undangan dulu')
-  if(!/^[A-F0-9]{6}$/.test(code))return msg('Kode harus 6 karakter atau link undangan yang valid')
+  if(!code)return msg('Masukkan kode atau tautan undangan.')
+  if(!/^[A-F0-9]{6}$/.test(code))return msg('Periksa kode 6 karakter atau tautan undangan.')
   await sync('join',{code})
  }
- else if(a==='list'){const data=await api('list');show('Meja publik','<div class="stack">'+(data.map(r=>btn('room'+r.code,esc(r.name)+' ('+r.n+'/'+r.size+')')).join('')||'<p>Belum ada meja terbuka.</p>')+btn('public','Buat meja publik','primary')+'</div>')}
+ else if(a==='list')return publicTables()
  else if(a.startsWith('room'))await sync('join',{code:a.slice(4)})
  else if(a==='return')await sync('resume')
- else if(a==='copy'){try{await navigator.clipboard.writeText((location.protocol==='https:'?location.origin:online.invite||location.origin)+'/?room='+online.code);msg('Undangan tersalin')}catch{msg('Kode meja '+online.code)}}
+ else if(a==='copy'){try{await navigator.clipboard.writeText((location.protocol==='https:'?location.origin:online.invite||location.origin)+'/?room='+online.code);msg('Undangan tersalin')}catch{msg((online.private?'Kode rumah ':'Kode meja ')+online.code)}}
  else if(a==='begin')await sync('start')
  else if(a==='next'){if(online)await sync('next');else{localNextAt=0;localNextPausedAt=null;local=deal(local.players.map(p=>({...p,score:local.champ!=null?0:p.score})),local.decks,local.champ!=null?1:local.round+1,local.rules||DEFAULT_RULES);offline()}}
  else if(a==='exit'){
@@ -920,24 +1168,30 @@ async function action(a){
   if(!q){
    if(!opened&&!r.allowJokerFirstRun&&picks.some(x=>rank(x)===state.j))return msg('Seri pertama tidak boleh memakai Joker')
    if(!r.allowJokerScoop&&picks.some(x=>rank(x)===state.j))return msg('Tidak boleh mengeruk memakai bekal Joker')
-   if(!opened&&r.allowScoopBeforeRun==='seri'&&picks.length===2&&picks.every(x=>suit(x)===suit(extra[0])&&Math.abs(rank(x)-rank(extra[0]))===1))return msg('Belum boleh makan tengah. Siapkan dua kartu berurutan dulu.')
-   if(!picks.length)return msg('Pilih dulu kartu bekal di tangan untuk mengeruk kartu ini')
+   if(!opened&&r.allowScoopBeforeRun==='seri'&&picks.length===2&&picks.every(x=>suit(x)===suit(extra[0])&&Math.abs(rank(x)-rank(extra[0]))===1))return msg('Siapkan dua kartu berurutan.')
+   if(!picks.length)return msg('Pilih kartu bekal untuk mengeruk.')
+   if(!opened&&r.allowFourAcesOpen&&rank(extra[0])===1&&picks.every(x=>rank(x)===1)){
+    if(picks.length<2)return msg('Pilih minimal dua As di tangan.')
+    if(picks.length===2&&!extra.slice(1).some(x=>rank(x)===1))return msg('Pilih tiga As di tangan atau keruk dua As sekaligus.')
+    if(picks.length<=3&&me.hand.length+extra.length<6)return msg('Setelah turun 4 As, sisakan dua kartu di tangan.')
+   }
    if(!opened&&!r.allowTrisFirst&&picks.every(x=>rank(x)===rank(extra[0])))return msg(openingHint)
-   return msg('Kartu bekal belum cocok dengan kartu ini')
+   return msg('Kartu bekal tidak cocok.')
   }
-  const laid=q.groups.filter((g,i)=>!me.groups[i]||g.ids.length!==me.groups[i].ids.length)
-  const rest=q.hand.length+' kartu di tangan, '+(q.hand.length-1)+' setelah buang'+(wouldBust(q.hand.length,r)?'. Turunkan lagi agar tidak Ngebom.':'')
-  show('Keruk '+extra.length+' kartu?','<p>Ambil: '+extra.map(label).join(' ')+'</p>'+(laid.length?'<p>Turun: '+laid.map(g=>meldLabel(g,state.j)).join(', ')+'</p>':'')+'<p>'+rest+'</p>'+btn('confirm'+extra[0],'Ambil dan turun','primary'))
- }else if(a.startsWith('confirm')){dlg.close();await move('take',{card:+a.slice(7),picks:[...picks]})}
+  show('Keruk '+extra.length+' kartu?',cardPreview(state,extra)+btn('confirm'+extra[0],'Keruk','primary wide'))
+ }else if(a.startsWith('confirm')){
+  dlg.close();await move('take',{card:Number(a.slice(7)),picks:[...picks]})
+ }
  else await move(a,a==='close'?state.closeCard:a==='manual'?picks:selected)
 }
 document.addEventListener('carddrop',e=>{
  if(state?.phase==='discard'&&state.turn===state.me&&state.players[state.me].hand.includes(e.detail))
   Promise.resolve().then(()=>move('discard',e.detail)).catch(err=>msg(err.message))
 })
+const hasActionAudio=/^(sound|sort|draw|discard|take|close|card|pick|ceki|confirm|mg|mflip|tryOn|wear|purchase-|unequip-|tab-|seat|go[0-9]|talk|claim|resident|roomOf|bag$|tour$|join$|outside$|journal$|shirts$|wardrobe$|sellAll$|upgradeBag$|power$|watchVideo$|furnish$|decor$|achievement$|collection$)/
 document.onclick=e=>{
  const b=e.target.closest('[data-a]')
- if(b?.dataset.a){if(!/^(sound|sort|draw|discard|take|close|card|pick|ceki|confirm)/.test(b.dataset.a))sound('tap');action(b.dataset.a).catch(e=>msg(e.message))}
+ if(b?.dataset.a){if(!hasActionAudio.test(b.dataset.a))sound('tap');action(b.dataset.a).catch(e=>msg(e.message))}
 }
 document.addEventListener('keydown',e=>{
  if(!dlg.open)return
@@ -951,13 +1205,13 @@ home()
 const code=(new URLSearchParams(location.search).get('room')||'').trim().toUpperCase()
 const invited=/^[A-F0-9]{6}$/.test(code)
 if(!invited&&!read('room'))showMenu()
-setTimeout(()=>$('#splash')?.remove(),Math.max(0,1250-performance.now()))
+requestAnimationFrame(()=>$('#splash')?.remove())
 if(authToken){
  setCookie('remi_auth',authToken)
  localStorage.setItem('authToken',JSON.stringify(authToken))
  api('profile_get',{authToken}).then(d=>{
   if(d?.profile){
-   const changed=!user.registered||user.name!==d.profile.name||user.avatar!==d.profile.avatar
+   const changed=user.rounds!==d.profile.rounds||!user.registered||user.name!==d.profile.name||user.avatar!==d.profile.avatar
    Object.assign(user,d.profile)
    localStorage.setItem('profile',JSON.stringify(user))
    if(changed&&!state&&place<0){
@@ -987,28 +1241,3 @@ if(authToken){
  showMenu()
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js')
-const isMobileDevice=matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
-if(isMobileDevice&&!matchMedia('(display-mode: fullscreen),(display-mode: standalone)').matches){
- const tryFullscreen=()=>{
-  document.removeEventListener('click',tryFullscreen,true)
-  document.removeEventListener('touchend',tryFullscreen,true)
-  const el=document.documentElement
-  if(document.fullscreenElement||document.webkitFullscreenElement)return
-  if(el.requestFullscreen){
-   el.requestFullscreen({navigationUI:'hide'}).catch(()=>el.requestFullscreen().catch(()=>{}))
-  }else if(el.webkitRequestFullscreen){
-   try{el.webkitRequestFullscreen()}catch{}
-  }
- }
- document.addEventListener('click',tryFullscreen,true)
- document.addEventListener('touchend',tryFullscreen,true)
-}
-
-
-
-
-
-
-
-
-

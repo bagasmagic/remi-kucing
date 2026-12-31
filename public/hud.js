@@ -1,13 +1,30 @@
 ﻿const paths={
- help:'M12 21a9 9 0 1 0 0-18 9 9 0 1 0 0 18M9 9a3 3 0 1 1 4 3q-1 .5-1 2M12 17h.01',
+ copy:'M9 9h12v12H9zM15 6V3H3v12h3',
+ home:'M2 11 12 3l10 8m-17-2v12h5v-7h4v7h5V9',
+ tune:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',
+ eye:'M2 12q10-16 20 0-10 16-20 0zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+ tv:'M3 6h18v13H3zM8 2l4 4 4-4M7 21h10',
+ snack:'M2 11h20l-3 9H5zM4 11q0-7 6-5 5-6 8 1 3 0 3 4M9 14l1 3m5-3-1 3',
+ chair:'M5 11V6q0-3 3-3h8q3 0 3 3v5M7 15v-3a2.5 2.5 0 0 0-5 0v6h20v-6a2.5 2.5 0 0 0-5 0v3zM5 18v3m14-3v3',
+ shirt:'M9 3Q12 9 15 3l7 4-3 5-2-1v10H7V11l-2 1-3-5zM13 11h2',
+ fabric:'M3 6l6-3 12 4-6 4zM3 6v11l12 4V11m6-4v11l-6 3M6 10l6 2m-6 2 6 2',
+ blocks:'M3 13h8v8H3zm10 0h8v8h-8zM7 11l5-8 5 8z',
+ options:'M3 5h18v6H3zM5 15h14v6H5zM11 8h2m-2 10h2',
+ deal:'M13 5l7-1 2 15-10 1-2-14zM8 5 2 8l6 13M16 9l2 2.5-1.5 3-2-2.5z',
+ album:'M5 20V5q0-2 2-2h12v15H7q-4 0-1 3h13M8 4v13m6-10 2.5 3.5L14 14l-2.5-3.5z',
+ mission:'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 13l3 3 5-6',
+ help:'M3 10V3l5 3q4-1.5 8 0l5-3v7c3 15-21 15-18 0zM9.5 11a2.55 2.55 0 1 1 4 2q-1.5.8-1.5 2M12 18h.01',
  cards:'M10 6h10v15H10zM7 18l-5-13 10-3 1 2M15 10l2 3-2 3-2-3z',
  play:'M6 4l14 8L6 20z',
  sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q6 7 0 14',
  silent:'M3 9h4l5-5v16l-5-5H3zM16 9l5 6m0-6-5 6',
- map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15',
+ village:'M2 11l4-7h12l4 7H2zm3 0v9h14v-9m-9 9v-5h4v5M3 20h18M8 8h8',
+ register:'M3 12V5l4 3q3-1 6 0l4-3v6M3 12q0 8 10 6M8 12h.1m4 0h.1M18 14v7m-3.5-3.5h7',
+ enter:'M10 7V4h10v16H10v-3M2 12h13m-4-4 4 4-4 4',
+ map:'M9 4 2 7v14l7-3 6 3 7-3v-5M9 4v14m6-3v6M12 7a4 4 0 1 1 8 0q0 2-4 6-4-4-4-6M16 7h.1',
  edit:'M4 16l12-12q1-1 3 1t1 3L8 20l-5 1zM14 6l4 4',
  bot:'M4 7h16v13H4zM12 3v4M9 3h6M8 12v1m8-1v1M10 17h4M1 11v4m22-4v4',
- people:'M2 20a7 7 0 0 1 14 0M9 12a4 4 0 1 1 0-8 4 4 0 1 1 0 8M16 5q6 4 0 7M18 14q4 1 4 6',
+ people:'M2 13V6l4 2h3l4-2v7c0 7-11 7-11 0zM6 13h.1M9 13h.1M16 10h2l4-2v7q0 6-8 4M17 14h.1M20 14h.1',
  plus:'M4 12h16M12 4v16',
  key:'M10 13l-7 7M6 17l2 2M15 15a6 6 0 1 1 0-12 6 6 0 1 1 0 12',
  chat:'M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-4.5 3.5V17H7a3 3 0 0 1-3-3zM9 10h.01M12 10h.01M15 10h.01',
@@ -22,9 +39,9 @@
  sparkles:'M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0zM20 3v4M22 5h-4M4 17v2M5 18H3',
  boba:'m6 8 1.75 12.28a2 2 0 0 0 2 1.72h4.54a2 2 0 0 0 2-1.72L18 8M5 8h14M7 15a6.47 6.47 0 0 1 5 0 6.47 6.47 0 0 0 5 0M12 8l1-6h2',
  honey:'M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05zM12.56 14.1A6.6 6.6 0 0 0 15 19a4 4 0 0 0 4-4c0-1.1-.55-2.15-1.6-3.05L15 9.8l-2.44 2.15',
- bag:'M6 8h12a2 2 0 0 1 2 2v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-8a2 2 0 0 1 2-2zM9 8V6a3 3 0 0 1 6 0v2M4 13h16M10 13v2h4v-2'
+ bag:'M8 6V5q0-3 4-3t4 3v1M4 6h16l2 14H2zM4 9l6 4m4 0 6-4M10 12h4v4h-4z',
 }
 export const coin='<svg aria-hidden="true" class="coinIc" width="18" height="18" viewBox="0 0 24 24" style="vertical-align:-3px;margin-right:3px;flex-shrink:0"><circle cx="12" cy="12" r="10.5" fill="#f7b731" stroke="#4a302a" stroke-width="2.2"/><circle cx="12" cy="12" r="7.2" fill="#ffe066" stroke="#b87719" stroke-width="1.4"/><path d="M12 7.2l1.4 3.1 3.4.3-2.6 2.2.8 3.3-3-1.8-3 1.8.8-3.3-2.6-2.2 3.4-.3z" fill="#c97b12"/><path d="M7.5 6.8a6 6 0 0 1 6-1.9" stroke="#fff8d6" stroke-width="1.7" stroke-linecap="round" fill="none"/></svg>'
 export const icon=(k,s=23)=>'<svg aria-hidden="true" class="ic" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="'+(k==='play'?'currentColor':'none')+'" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
-export const logo='<img src="remi-kucing.png" alt="Remi Kucing" decoding="async">'
+export const logo='<img src="remi-oyen.webp" alt="Remi Kucing" decoding="async">'
 

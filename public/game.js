@@ -1,3 +1,4 @@
+import {rivals} from './rivals.js'
 ﻿export const DEFAULT_RULES={
  allowScoopBeforeRun:'seri',
  allowTrisFirst:false,
@@ -163,6 +164,35 @@ export function takePlan(p,j,extra,picks=null,rules=DEFAULT_RULES){
  const opened=isOpened(p,rules),wild=rules.allowJokerScoop&&canUseWild(p,rules)
  if(!opened&&rules.allowScoopBeforeRun==='none')return
  const start={...p,hand:[...p.hand,...extra]}
+ // Reserve natural triples across the unused hand and the scoop tail.
+ function finish({m,used}){
+  const tail=extra.slice(1)
+  const counts=new Map()
+  if(m.run)for(const c of start.hand){
+   if(!used.includes(c))counts.set(rank(c),(counts.get(rank(c))||0)+1)
+  }
+  let group=m
+  while(start.hand.length-group.ids.length>2){
+   const before=group
+   for(const c of tail){
+    if(group.ids.includes(c)||rank(c)===j||counts.get(rank(c))===3)continue
+    const next=meld([...group.ids,c],j,wild,p.decks)
+    if(next){group=next;break}
+   }
+   if(group===before)break
+  }
+  return apply(start,{m:group,used:group.ids})
+ }
+ // Two Aces in hand can open if the scoop itself supplies both remaining Aces.
+ function aceOpening(pair){
+  if(opened||!rules.allowFourAcesOpen||rank(extra[0])!==1)return
+  const aces=pair??p.hand.filter(c=>rank(c)===1).slice(0,2)
+  if(aces.length!==2||!aces.every(c=>rank(c)===1))return
+  const fourth=extra.slice(1).find(c=>rank(c)===1)
+  if(fourth==null||start.hand.length<6)return
+  const used=[...aces,extra[0],fourth],m=meld(used,j,wild,p.decks)
+  if(isFourAces(m))return apply(start,{m,used})
+ }
  if(picks!=null){
   if(!Array.isArray(picks)||new Set(picks).size!==picks.length||!picks.every(x=>p.hand.includes(x)))return
   const target=extra[0],used=[...picks,target]
@@ -170,15 +200,16 @@ export function takePlan(p,j,extra,picks=null,rules=DEFAULT_RULES){
   const m=meld(used,j,wild,p.decks)
   if(m){
    const ok=opened||canOpen(m,picks,rules)
-   if(ok)return apply(start,{m,used})
+   if(ok)return finish({m,used})
+   return aceOpening(picks)
   }
   return
  }
  // Cards above the target join the hand only after the target is justified.
  const opts=options({...p,hand:[...p.hand,extra[0]]},j,extra[0],p.hand,undefined,rules)
   .filter(o=>start.hand.length-o.used.length>=2)
- if(!opts.length)return
- return apply(start,opts[0])
+ if(!opts.length)return aceOpening(null)
+ return finish(opts[0])
 }
 export function plan(p,j,extra=[],win=false,deckDraw=false,trace=null,minKeep=2,rules=DEFAULT_RULES){
  if(win&&p.hand.length<2)return
@@ -189,7 +220,7 @@ export function plan(p,j,extra=[],win=false,deckDraw=false,trace=null,minKeep=2,
  function search(q,first,opening){
   if(--budget<0)return
   if(!first||!extra.length){
-   if(q.hand.length>=(win?1:minKeep)&&(!win||q.hand.length===1&&isOpened(q,rules)&&!q.hand.includes(extra[0]))){
+   if(q.hand.length>=(win?1:minKeep)&&(!win||q.hand.length===1&&isOpened(q,rules)&&(deckDraw||!q.hand.includes(extra[0])))){
     if(!best||q.hand.length<best.hand.length||win&&closingBonus(q.hand[0],j,rules)>closingBonus(best.hand[0],j,rules)){
      best=q
      if(trace)trace.first=opening
@@ -206,6 +237,8 @@ export function plan(p,j,extra=[],win=false,deckDraw=false,trace=null,minKeep=2,
   // Prefer complete melds over extending the newly opened run with a Joker.
   if(win)choices.sort((a,b)=>b.used.length-a.used.length)
   for(const o of choices){
+   // A discard must be supported without Jokers, even after opening another group.
+   if(!deckDraw&&!rules.allowJokerScoop&&o.used.includes(extra[0])&&o.used.some(c=>rank(c)===j))continue
    if(openFirst&&o.used.includes(extra[0])&&!canOpen(o.m,p.hand,rules))continue
    if(budget<0||win&&best&&closingBonus(best.hand[0],j,rules)===maxBonus)break
    // options() checks the current groups, so a natural run completed by
@@ -281,10 +314,12 @@ export function deal(players,decks=1,round=1,rules=null){
  }
  // Deal before choosing a non-Ace indicator. Skipping Aces before dealing
  // would leave the skipped cards at the front for the first seat.
- const seats=players.map(({name,avatar,outfit=0,score=0,bot=false})=>({name,avatar,outfit,score,bot,decks,turns:0,hand:[],groups:[],fine:0}))
+ const seats=players.map(({name,avatar,outfit=0,score=0,bot=false,rivalId,challenge})=>({name,avatar,outfit,score,bot,
+  ...(bot&&Number.isInteger(rivalId)?{rivalId,challenge:!!challenge}:{}),decks,turns:0,hand:[],groups:[],fine:0}))
  for(let pass=0;pass<7;pass++)for(const seat of seats)seat.hand.push(deck.pop())
  const open=deck.splice(deck.findLastIndex(c=>rank(c)!==1),1)[0]
- return {deadline:Date.now()+TURN_MS,players:seats,deck,pile:[open],j:rank(open),round,decks,rules:normRules,turn:(round-1)%players.length,phase:'draw',note:'Ronde dimulai'}
+ const progressKey=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+ return {progressKey,...(seats[1].challenge?{roundKey:progressKey}:{}),deadline:Date.now()+TURN_MS,players:seats,deck,pile:[open],j:rank(open),round,decks,rules:normRules,turn:(round-1)%players.length,phase:'draw',note:'Ronde dimulai'}
 }
 function deckClose(s){
  if(s.phase!=='discard'||s.drawn==null||!s.wasSet||s.took)return
@@ -306,19 +341,42 @@ export function closingBonus(c,j,rules=DEFAULT_RULES){
  return r===j?rules.bonusJoker:r===1?rules.bonusAce:r>=11?rules.bonusCourt:rules.bonusNumber
 }
 export const leftoverValue=(c,j,rules=DEFAULT_RULES)=>rank(c)===j?rules.jokerPenalty:value(c,rules)
+// At showdown no discard is required. Compare net points because a Joker
+// left in hand can cost more than several ordinary cards.
+function settleHand(player,j,r,autoLay){
+ const memo=new Map()
+ function search(p){
+  const total=sum(p.groups.flatMap(g=>g.faces.map(c=>value(c,r))))
+  const key=p.hand.join(',')+'|'+hasBase(p,r)+'|'+total
+  if(memo.has(key))return memo.get(key)
+  const plus=(!r.noRunForfeit||hasBase(p,r))?total:0
+  const minus=total-plus+sum(p.hand.map(c=>leftoverValue(c,j,r)))
+  let best={hand:p.hand,groups:p.groups,plus,minus}
+  if(!autoLay||p.hand.length<3)return best
+  for(const o of options(p,j,null,null,null,r)){
+   const next=search(apply(p,o))
+   if(next.plus-next.minus>best.plus-best.minus)best=next
+  }
+  memo.set(key,best)
+  return best
+ }
+ return search(player)
+}
 function finish(s,w,reason){
  const r=s.rules||DEFAULT_RULES
  s.phase='end';delete s.drawn;delete s.took;delete s.wasSet;s.note=reason;s.winner=w
  for(const p of s.players){
-  const total=sum(p.groups.flatMap(g=>g.faces.map(c=>value(c,r))))
-  p.plus=(!r.noRunForfeit||hasBase(p,r))?total:0
-  p.minus=total-p.plus+sum(p.hand.map(c=>leftoverValue(c,s.j,r)))
+  Object.assign(p,settleHand(p,s.j,r,s.closed!=null&&p!==s.players[w]))
   p.bonus=p===s.players[w]?closingBonus(s.closed,s.j,r):0
   p.delta=p.plus+p.bonus-p.minus-p.fine
   p.score=r.allowNegativeScore?p.score+p.delta:Math.max(0,p.score+p.delta)
  }
  const top=Math.max(...s.players.map(p=>p.score))
- if(top>=r.targetScore&&s.players.filter(p=>p.score===top).length===1)s.champ=s.players.findIndex(p=>p.score===top)
+ if(top>=r.targetScore||s.players.some(p=>p.score<=-r.targetScore)){
+  // -1 ends a tied match without awarding a champion bonus.
+  const leaders=s.players.filter(p=>p.score===top)
+  s.champ=leaders.length===1?s.players.indexOf(leaders[0]):-1
+ }
 }
 function close(s,i,q,winningCard,victim){
  const r=s.rules||DEFAULT_RULES
@@ -415,6 +473,7 @@ function perform(s,i,a,c){
     if(picks&&!r.allowJokerScoop&&picks.some(x=>rank(x)===s.j))throw Error('Tidak boleh mengeruk memakai bekal Joker')
     throw Error('Kartu sasaran harus langsung turun')
    }
+   if(s.roundKey)q.publicTakes=[...(p.publicTakes||[]),card].slice(-5)
    delete s.offer;q.set=false;s.pile.splice(k);ps[i]=q;s.phase='discard';s.took=true;s.note=p.name+' makan '+label(card)+(extra.length>1?' (keruk '+extra.length+' kartu)':'')
    return
   }
@@ -476,6 +535,11 @@ const botKeep=4
 export function bot(s,automatic=false){
  const r=s.rules||DEFAULT_RULES
  const i=s.turn,p=s.players[i]
+ const npc=p?.bot?rivals[p.rivalId]:null
+ const {level=3,style=''}=npc||{}
+ const bold=['Pemberani','Agresif','Pemburu sampah'].includes(style)
+ const careful=['Bertahan','Hati-hati'].includes(style)
+ const adaptive=style==='Adaptif'||level===5
  if(s.phase==='end')return
  if(s.phase==='draw'&&s.offer){
   if(automatic&&!p.bot)return step(s,i,'draw')
@@ -483,18 +547,21 @@ export function bot(s,automatic=false){
  }
  if(s.phase==='ceki')return step(s,i,'ceki')
  if(s.phase==='draw'){
+  if(npc&&level<3&&Math.random()<(level===1?.32:.09))return step(s,i,'draw')
   let choice,best=0
   for(let k=s.pile.length-1;k>=0;k--){
    const card=s.pile[k]
    if(rank(card)===s.j)break
    const q=takePlan(p,s.j,s.pile.slice(k),null,r)
-   if(!q)continue
-   const after=plan(q,s.j,[],false,false,null,botKeep,r)||q
-   if(after.hand.length<botKeep||wouldBust(after.hand.length,r))continue
-   const laidPts=after.groups.slice(p.groups.length).reduce((n,g)=>n+g.faces.reduce((a,c)=>a+value(c,r),0),0)
-   const handDelta=after.hand.length-p.hand.length
-   const score=laidPts-handDelta*8
-   if(score>best){choice=card;best=score}
+   if(q){
+    const after=plan(q,s.j,[],false,false,null,botKeep,r)||q
+    if(after.hand.length<botKeep||wouldBust(after.hand.length,r))continue
+    const laidPts=after.groups.slice(p.groups.length).reduce((n,g)=>n+g.faces.reduce((a,c)=>a+value(c,r),0),0)
+    const handDelta=after.hand.length-p.hand.length
+    const risk=bold?4:careful?13:adaptive?(p.hand.length>8?12:6):8
+    const score=laidPts-handDelta*risk+(style==='Penyusun seri'?after.groups.slice(p.groups.length).filter(g=>g.ids.length>=4).length*5:0)
+    if(score>best){choice={card};best=score}
+   }
   }
   return choice==null?step(s,i,'draw'):step(s,i,'take',choice)
  }
@@ -514,7 +581,20 @@ export function bot(s,automatic=false){
     rk>1&&rank(x)>1&&suit(x)===suit(c)&&rank(x)!==rk&&
     (rk>=11)===(rank(x)>=11)&&Math.abs(rank(x)-rk)<=2
   )).length
-  return value(c,r)-(rk===s.j?40:0)-support*9
+  if(!npc)return value(c,r)-(rk===s.j?40:0)-support*9
+  // Only public melds, discards, and the next player's visible declaration.
+  const recent=s.pile.slice(-level*3)
+  const dead=recent.filter(x=>x%52===c%52).length
+  const near=rival.groups.flatMap(g=>g.ids).some(x=>rank(x)===rk||suit(x)===suit(c)&&Math.abs(rank(x)-rk)===1)
+  const reads=(rival.publicTakes||[]).slice(-Math.max(1,level-2))
+  const follows=reads.some(x=>rank(x)===rk||suit(x)===suit(c)&&Math.abs(rank(x)-rk)<=2)
+  const danger=level>=4&&(near||follows)?(rival.set?25:style==='Penahan kartu'?15:9):0
+  return value(c,r)*(careful?1.6:1)-(rk===s.j?level*13:0)-support*(5+level*1.5)-danger+dead*level
+ }
+ if(npc&&level===1&&Math.random()<.2)return step(s,i,'discard',h[Math.floor(Math.random()*h.length)])
+ if(level===5&&h.length<=6){
+  const ready=h.filter(c=>waiting({...p,hand:h.filter(x=>x!==c)},{...s,pile:[...s.pile,c]}))
+  if(ready.length)return step(s,i,'discard',ready.sort((a,b)=>cost(b)-cost(a))[0])
  }
  step(s,i,'discard',[...h].sort((a,b)=>cost(b)-cost(a))[0])
 }

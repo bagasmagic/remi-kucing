@@ -3,7 +3,7 @@ import {server} from './server.js'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 
-const sizes=[[320,568],[390,844],[844,390]]
+const sizes=[[1366,768],[320,568],[390,844],[844,390]]
 const errors=[]
 const click=(p,id)=>p.locator('[data-a="'+id+'"]').first().click()
 async function player(browser,name){
@@ -12,9 +12,11 @@ async function player(browser,name){
  p.setDefaultTimeout(12000)
  await openShops(p)
  await p.goto('http://127.0.0.1:'+server.address().port)
+ await click(p,'authTab-register')
  await p.fill('#name',name)
- await p.fill('#pin','3842')
+ await p.fill('#pin','384201')
  await click(p,'signup')
+ await p.click('#coach .skip')
  await p.waitForFunction(()=>!!localStorage.getItem('profile'))
  await p.waitForSelector('#village canvas')
  return p
@@ -29,6 +31,11 @@ async function checkLayout(p,section){
    const dlg=document.querySelector('dialog[open]')
    const root=dlg||document.querySelector('#inside')
    const bad=[]
+   if(!dlg){
+    const gallery=root.querySelector('.roomPlay [data-a=cards]')?.getBoundingClientRect()
+    const floor=root.querySelector('#floor').getBoundingClientRect()
+    if(!gallery||!gallery.width||(innerWidth>=961?gallery.left<floor.right:gallery.top<floor.bottom))bad.push('gallery')
+   }
    if(dlg&&dlg.scrollTop>1)bad.push('scrollTop='+dlg.scrollTop)
    if(root.scrollWidth>root.clientWidth+1)bad.push('container')
    for(const b of root.querySelectorAll('button')){
@@ -49,20 +56,29 @@ try{
  const guest=await player(browser,'SiBelang')
  await guest.evaluate(async()=>{
   const p=JSON.parse(localStorage.profile)
-  p.outfits=[0,1,2,3,4];p.outfit=0;p.accessory=0
+  p.skins=[0,1];p.outfits=[0,1,2,3,4];p.outfit=0;p.accessory=0
   localStorage.profile=JSON.stringify(p)
   const tok=JSON.parse(localStorage.authToken||'null')
   if(tok)await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'profile_save',authToken:tok,profile:p})})
  })
- await guest.reload()
+ await guest.reload();await click(guest,'continueGame')
  await guest.waitForSelector('#village canvas')
  await click(host,'tour')
  await click(host,'go2')
  await host.waitForSelector('.privateTools')
  const code=await host.evaluate(()=>JSON.parse(localStorage.profile).houseCode)
  await checkLayout(host,'host')
+ await click(host,'homeItems')
+ assert.equal(await host.locator('dialog [data-a=collection],dialog [data-a=cards]').count(),0)
+ await click(host,'x')
+ await click(host,'cards')
+ await click(host,'previewDeck0')
+ await host.click('dialog [data-a=cards]')
+ await host.waitForSelector('dialog [data-a=previewDeck0]')
+ await click(host,'x')
  await click(host,'wallet')
- await host.waitForSelector('dialog [data-a=decor]')
+ await host.waitForSelector('dialog [data-a=collection]')
+ assert.equal(await host.locator('dialog [data-a=decor],dialog [data-a=bag]').count(),0)
  await checkLayout(host,'kantong')
  await click(host,'x')
  await click(guest,'tour')
@@ -78,6 +94,12 @@ try{
  await click(guest,'enter')
  await guest.waitForSelector('.privateTools')
  await checkLayout(guest,'tamu')
+ await click(guest,'cards')
+ await click(guest,'purchase-skin-1')
+ assert.equal(await guest.locator('dialog [data-a=purchase-skin-1]').innerText(),'Dipakai')
+ const chosenBack=await guest.locator('.merch:has([data-a=purchase-skin-1]) .artBack').evaluate(el=>el.style.getPropertyValue('--motif'))
+ assert.ok(chosenBack)
+ await click(guest,'x')
  await click(guest,'wallet')
  assert.equal(await guest.locator('dialog [data-a=decor]').count(),0)
  await click(guest,'wardrobe')
@@ -148,11 +170,34 @@ try{
  await click(host,'saveConfig')
  await guest.waitForSelector('.capacity:text("0/2")')
  await Promise.all([click(host,'seat0'),click(guest,'seat0')])
+ await Promise.all([click(host,'lessonSkip'),click(guest,'lessonSkip')])
  await click(host,'begin')
  for(const p of [host,guest]){
   await p.waitForSelector('.hand .card')
   assert.equal(await p.locator('.hand .card').count(),7)
+  await p.waitForSelector('.atHome .felt canvas')
+  const activeBack=await p.locator('.deck .artBack').first().evaluate(el=>el.style.getPropertyValue('--motif'))
+  assert.equal(activeBack===chosenBack,p===guest)
+
   assert.match(await p.locator('.score').innerText(),/300/)
+ }
+ if(process.env.REMI_RUG_PREVIEW){
+  await host.waitForTimeout(2600)
+  for(const [width,height] of [[390,844],[844,390]]){
+   await Promise.all([host,guest].map(async p=>{
+    const name=(p===host?'rumahku':'rumah-teman')+'-'+(width<height?'portrait':'landscape')
+    await p.setViewportSize({width,height})
+    await p.waitForTimeout(600)
+    const result=await p.locator('.atHome .felt canvas').evaluate(c=>{
+     const {width:w,height:h}=c.getBoundingClientRect()
+     const scale=Math.min(c.width/227,c.height/209)
+     return {w,h,diamondWidth:158*scale*w/c.width,diamondHeight:144*scale*h/c.height}
+    })
+    console.log(name,result)
+    assert.ok(Math.abs(result.diamondWidth/result.diamondHeight-158/144)<.01)
+    await p.screenshot({path:'art-source/'+name+'.png'})
+   }))
+  }
  }
  for(const [p,other] of [[host,guest],[guest,host]]){
   await click(p,'draw')
@@ -166,5 +211,5 @@ try{
   assert.equal(await other.locator('.pile .card').last().getAttribute('data-id'),card)
  }
  assert.deepEqual(errors,[])
- console.log('Lulus: 2 akun, 3 viewport, rumah, kantong, kos, lemari, piksel avatar jarak jauh (5 baju, 3 aksesori)')
+ console.log('Lulus: 2 akun, 4 viewport, galeri kartu, rumah, kantong, kos, lemari, piksel avatar jarak jauh (5 baju, 3 aksesori)')
 }finally{await browser?.close();server.close()}

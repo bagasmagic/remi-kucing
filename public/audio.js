@@ -1,3 +1,5 @@
+import {rainAt} from './weather.js'
+import {clips} from './foley.js'
 const labels={master:'Volume utama',music:'Musik latar (BGM)',sfx:'Efek suara (SFX)',ambience:'Suara lingkungan'}
 const defaults={master:80,music:38,sfx:80,ambience:32}
 const key='remiAudio1'
@@ -9,7 +11,7 @@ for(const channel in labels){
  levels[channel]=Number.isInteger(value)&&value>=0&&value<=100?value:defaults[channel]
  off[channel]=saved.off?.[channel]??(channel==='master'&&localStorage.getItem('mute')==='yes')
 }
-let auto=saved.auto!==false,playing=false,ctx,panel,drawIcons,night=true
+let auto=saved.auto!==false,playing=false,ctx,panel,drawIcons,decoder
 const buses={},buffers=new Map(),last={}
 const gain=k=>off[k]?0:levels[k]/100
 export const silent=()=>!gain('master')||!['music','sfx','ambience'].some(gain)
@@ -17,7 +19,7 @@ export const silent=()=>!gain('master')||!['music','sfx','ambience'].some(gain)
 function update(){
  const duck=auto&&playing
  if(ctx)for(const k in buses){
-  const level=gain(k)*(k==='music'&&duck?0:k==='ambience'&&!night ? .12 : 1)
+  const level=gain(k)*(k==='music'&&duck?0:1)
   buses[k].gain.setTargetAtTime(level,ctx.currentTime,k==='music' ? .16 : .025)
  }
  if(panel){
@@ -43,7 +45,7 @@ function load(name){
  }
  return buffers.get(name)
 }
-function start(buffer,bus,loop=false,rate=1,volume=1,pan=0,delay=0){
+function start(buffer,bus,loop=false,rate=1,volume=1,pan=0,delay=0,clip){
  const src=ctx.createBufferSource(),level=ctx.createGain()
  src.buffer=buffer;src.loop=loop;src.playbackRate.value=rate
  level.gain.value=volume
@@ -52,13 +54,159 @@ function start(buffer,bus,loop=false,rate=1,volume=1,pan=0,delay=0){
   const pos=ctx.createStereoPanner()
   pos.pan.value=pan;level.connect(pos).connect(buses[bus])
  }else level.connect(buses[bus])
- src.start(ctx.currentTime+delay)
+ if(clip)src.start(ctx.currentTime+delay,...clip)
+ else src.start(ctx.currentTime+delay)
+ return {src,level}
 }
-const beds=new Set()
+// Decode long tracks at their native rate. Keep only live sources and fade tails.
+const positions=new Map()
+const score={bus:'music'},outside={bus:'ambience'},inside={bus:'ambience'}
+const phaseIds={pagi:1,siang:2,sore:3,malam:4,dini_hari:5}
+// Warung, Pos Ronda, Rumahku, Minimarket, Butik, Griya Perabot, Rumah Teman, Kafe, Kos.
+const rooms=[8,9,6,7,7,7,6,8,6]
+let scene={time:1,room:0}
+
+function fade(track,target,seconds){
+ const now=ctx.currentTime,g=track.level.gain
+ if(g.cancelAndHoldAtTime)g.cancelAndHoldAtTime(now)
+ else{
+  const current=g.value
+  g.cancelScheduledValues(now)
+  g.setValueAtTime(current,now)
+ }
+ g.linearRampToValueAtTime(target,now+seconds)
+}
+function retire(track,seconds){
+ if(!track)return
+ const {name,source,level,started,offset}=track
+ positions.set(name,(ctx.currentTime-started+offset)%source.buffer.duration)
+ fade(track,0,seconds)
+ source.onended=()=>{source.disconnect();level.disconnect()}
+ source.stop(ctx.currentTime+seconds+.03)
+}
+// Smooth small endpoint differences left by MP3 encoding without moving the beat.
+function smoothJoin(buffer){
+ const size=Math.min(Math.round(buffer.sampleRate*.008),Math.floor(buffer.length/2))
+ for(let c=0;c<buffer.numberOfChannels;c++){
+  const samples=buffer.getChannelData(c),end=samples.length-1
+  const delta=(samples[0]-samples[end])*.5
+  for(let i=0;i<size;i++){
+   const adjustment=delta*(1-i/size)**2
+   samples[i]-=adjustment
+   samples[end-i]+=adjustment
+  }
+ }
+}
+async function switchLoop(slot,id,volume){
+ const name=(slot===score?'score':'air')+String(id).padStart(2,'0')
+ const seconds=slot===score?2.6:3.4
+ const changed=slot.volume!==volume
+ slot.volume=volume
+ if(slot.pending?.name===name)return
+ slot.pending?.controller.abort()
+ slot.pending=null
+ if(slot.live?.name===name){
+  if(changed)fade(slot.live,volume,seconds)
+  return
+ }
+ if(!id){
+  retire(slot.live,seconds);slot.live=null
+  return
+ }
+ if(slot.failed===name&&performance.now()<slot.retry)return
+ const controller=new AbortController()
+ const request=slot.pending={name,controller}
+ try{
+  const response=await fetch('/rc-'+name+'.mp3',{signal:controller.signal})
+  if(!response.ok)throw Error(response.status)
+  const data=await response.arrayBuffer()
+  if(slot.pending!==request)return
+  const buffer=await decoder.decodeAudioData(data)
+  if(slot.pending!==request)return
+  smoothJoin(buffer)
+  const source=ctx.createBufferSource(),level=ctx.createGain()
+  source.buffer=buffer;source.loop=true
+  level.gain.value=0
+  source.connect(level).connect(buses[slot.bus])
+  const offset=positions.get(name)??0
+  const started=ctx.currentTime
+  source.start(started,offset)
+  const old=slot.live
+  slot.live={name,source,level,started,offset}
+  fade(slot.live,slot.volume,old?seconds:1.2)
+  retire(old,seconds)
+  slot.failed=null
+ }catch(error){
+  if(slot.pending===request){
+   slot.failed=name;slot.retry=performance.now()+15000
+   console.warn('Audio unavailable',name,error.message)
+  }
+ }finally{
+  if(slot.pending===request)slot.pending=null
+ }
+}
+// Stereo wash and individual impacts on a seamless, reusable noise bed.
+let rainBuffer,rainTrack
+function rainSound(room){
+ const amount=rainAt()
+ if(!amount){
+  if(rainTrack){
+   fade(rainTrack,0,.6)
+   rainTrack.src.stop(ctx.currentTime+.65)
+   rainTrack=null
+  }
+  return
+ }
+ if(!rainBuffer){
+  const rate=24000,size=rate*11
+  rainBuffer=ctx.createBuffer(2,size,rate)
+  for(let c=0;c<2;c++){
+   const samples=rainBuffer.getChannelData(c)
+   let low=0,high=0
+   for(let i=0;i<size;i++){
+    const noise=Math.random()*2-1
+    low+=.07*(noise-low)
+    high+=.56*(noise-high)
+    samples[i]=low*.75+high*.17
+   }
+   for(let k=0;k<1450;k++){
+    const at=Math.floor(Math.random()*size),pitch=.18+Math.random()*.8
+    const amp=.05+Math.random()**5*.48
+    for(let i=0;i<600;i++){
+     samples[(at+i)%size]+=amp*Math.sin(i*pitch*(1+i*.0007))*Math.exp(-i/100)
+    }
+   }
+  }
+  smoothJoin(rainBuffer)
+ }
+ rainTrack??=start(rainBuffer,'ambience',true,1,0)
+ const volume=amount*(!room ? .88 : room===9||room===10 ? .61 : .34)
+ if(volume!==rainTrack.volume){
+  fade(rainTrack,volume,.65)
+  rainTrack.volume=volume
+ }
+}
+function applyScene(){
+ if(!ctx)return
+ const {time,room}=scene
+ rainSound(room)
+ switchLoop(score,room||time,1)
+ switchLoop(outside,time,!room?1:room===9 ? .55:.22)
+ switchLoop(inside,room,room===9||room===10 ? .44:.82)
+}
+export function environment(phase,place,game){
+ const time=phaseIds[phase]||1
+ const room=game==='end'?10:game?9:rooms[place]||0
+ scene={time,room}
+ applyScene()
+}
+
 function unlock(){
  if(!window.AudioContext)return
  if(!ctx){
   ctx=new AudioContext()
+  load('foley')
+  decoder=window.OfflineAudioContext?new OfflineAudioContext(2,1,24000):ctx
   for(const k in labels){
    buses[k]=ctx.createGain()
    buses[k].gain.value=0
@@ -67,16 +215,57 @@ function unlock(){
   update()
  }
  if(ctx.state==='suspended')ctx.resume().catch(()=>{})
- for(const [name,bus] of [['music','music'],['night','ambience']]){
-  if(beds.has(name))continue
-  beds.add(name)
-  load(name).then(buffer=>buffer?start(buffer,bus,true):beds.delete(name))
- }
+ applyScene()
 }
 for(const event of ['pointerdown','keydown','click'])document.addEventListener(event,unlock,true)
-export function environment(minute){
- const next=minute>=1080||minute<330
- if(next!==night){night=next;update()}
+// One shared, decoded recording bank. Cancel obsolete effects on rapid actions.
+const voices=new Map()
+export function stopEffect(group){
+ const voice=voices.get(group)
+ if(!voice)return
+ voices.delete(group)
+ if(!voice.src)return
+ voice.level.gain.setTargetAtTime(0,ctx.currentTime,.009)
+ voice.src.stop(ctx.currentTime+.05)
+}
+export async function effect(name,{volume=1,pan=0,delay=0,rate=1,group=name}={}){
+ if(!ctx||!gain('master')||!gain('sfx')||document.hidden||!clips[name])return
+ const previous=voices.get(group)
+ if(previous?.name===name&&ctx.currentTime-previous.time<.105)return
+ stopEffect(group)
+ const voice={name,time:ctx.currentTime}
+ voices.set(group,voice)
+ const buffer=await load('foley')
+ if(voices.get(group)!==voice)return
+ if(!buffer||ctx.currentTime-voice.time>(group==='step' ? .075:.65)||document.hidden||!gain('sfx')||!gain('master')){
+  voices.delete(group);return
+ }
+ const speed=rate*(.976+Math.random()*.048)
+ Object.assign(voice,start(buffer,'sfx',false,speed,.82*volume,pan,delay,clips[name]))
+ voice.src.onended=()=>{if(voices.get(group)===voice)voices.delete(group)}
+}
+
+// The bob reaches its lowest point at each multiple of pi, when a paw lands.
+const remaining=[]
+let previousStep=-1
+export function createGait(){
+ let progress=.65
+ return (distance,surface)=>{
+  const before=Math.floor(progress)
+  progress+=distance/51
+  if(Math.floor(progress)!==before){
+   // Exhaust each set before shuffling again, including across surface changes.
+   if(!remaining.length)remaining.push(0,1,2,3)
+   let index=Math.floor(Math.random()*remaining.length)
+   if(remaining[index]===previousStep)index=(index+1)%remaining.length
+   const [variant]=remaining.splice(index,1)
+   previousStep=variant
+   const left=before%2===0
+   effect(surface+variant,{group:'step',pan:left?-.075:.075,
+    volume:(left ? .77:.7)*(.91+Math.random()*.16),rate:.97+Math.random()*.09})
+  }
+  return progress*Math.PI
+ }
 }
 export async function sound(type,pan=0){
  if(!ctx||!gain('master')||!gain('sfx'))return

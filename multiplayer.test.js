@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {registerHooks} from 'node:module'
 import {DatabaseSync} from 'node:sqlite'
 import {server} from './server.js'
-import {RULE_PRESETS} from './public/game.js'
+import {RULE_PRESETS,rank} from './public/game.js'
 
 // Only replace Cloudflare's base class. Exercise the real LobbyDO and its SQL.
 const hook=registerHooks({resolve(id,context,next){
@@ -121,12 +121,14 @@ test('Worker fetch + D1 memori: akun, sinkronisasi profil, teman, leaderboard da
  const b=await post({op:'register',username:'BolaDua',pin:'1357',avatar:6})
  assert.equal(b.status,200)
 
- const saved=await post({op:'profile_save',authToken:a.data.authToken,profile:{...a.data.profile,outfit:4,accessory:2,outfits:[4],houseStyle:{wall:2,floor:3,rug:1},coins:777,wins:5,matchWins:2}})
+ const saved=await post({op:'profile_save',authToken:a.data.authToken,profile:{...a.data.profile,outfit:4,accessory:2,outfits:[4],houseStyle:{wall:2,floor:3,rug:1},coins:777,decor:[5],tank:[1,4,3],fish:[0,2,-1,8],wins:5,matchWins:2}})
  assert.equal(saved.status,200)
  const got=await post({op:'profile_get',authToken:a.data.authToken})
  assert.equal(got.data.profile.outfit,4)
  assert.equal(got.data.profile.accessory,2)
  assert.equal(got.data.profile.coins,777)
+ assert.deepEqual(got.data.profile.fish,[0,2])
+ assert.deepEqual(got.data.profile.tank,[1,4])
  assert.deepEqual(got.data.profile.houseStyle,{wall:2,floor:3,rug:1})
 
  const relog=await post({op:'login',username:'awansatu',pin:'2468'})
@@ -152,8 +154,10 @@ for(const backend of ['Node','LobbyDO']){
   const {call}=backend==='Node'?{call:local}:durable(t)
   const h=await call({op:'create',private:true,size:2,decks:1,playerId:'PLR-SP0001',name:'Tuan',avatar:0})
   const g=await call({op:'join',code:h.code,playerId:'PLR-SP0002',name:'Tamu',avatar:1})
-  await call({op:'sit',code:h.code,token:h.token})
-  await call({op:'sit',code:h.code,token:g.token})
+  await call({op:'sit',code:h.code,token:h.token,x:335,y:260,dir:1.5})
+  const view=await call({op:'sit',code:h.code,token:g.token})
+  assert.equal(view.members[h.me].x,335)
+  assert.equal(view.members[h.me].y,260)
   await call({op:'start',code:h.code,token:h.token})
   const spec=await call({op:'join',code:h.code,playerId:'PLR-SP0003',name:'Penonton',avatar:2})
   assert.equal(spec.inGame,true)
@@ -182,6 +186,16 @@ test('LobbyDO · pemulihan penampilan, giliran habis, bot saat terputus, dan ron
  // Giliran habis -> alarm advances turn and persists across restart
  const r1=d.room(h.code)
  assert.equal(r1.game.turn,0)
+ // A legal one-deck deal where the guest can lay J-Q-K of hearts and call Ceki.
+ // The host draws 8 first, then the disconnected guest draws 14.
+ const game=r1.game
+ game.pile=[30];game.j=rank(game.pile[0])
+ game.players[0].hand=[0,18,28,23,13,24,5]
+ game.players[1].hand=[3,16,37,21,38,36,29]
+ const draws=[14,8]
+ const reserved=new Set([...game.pile,...game.players.flatMap(p=>p.hand),...draws])
+ game.deck=Array.from({length:52},(_,i)=>i).filter(c=>!reserved.has(c)).concat(draws)
+ assert.equal(game.deck.length,37)
  r1.game.deadline=Date.now()-1000
  d.save()
  await d.alarm()
@@ -194,10 +208,19 @@ test('LobbyDO · pemulihan penampilan, giliran habis, bot saat terputus, dan ron
  const guestMember=r2.members.find(x=>x.token===g.token)
  guestMember.last=Date.now()-65000
  d.save()
- await d.alarm()
- d.restart()
+ // Each alarm performs one bot action. Inspect persisted state before polling,
+ // because handleApi also sweeps idle seats and can mask a missed alarm.
+ for(const [turn,phase,groups] of [[1,'discard',0],[1,'discard',1],[1,'ceki',1],[0,'draw',1]]){
+  await d.alarm()
+  d.restart()
+  const saved=d.room(h.code).game
+  assert.equal(saved.turn,turn)
+  assert.equal(saved.phase,phase)
+  assert.equal(saved.players[1].groups.length,groups)
+ }
  const afterBot=await d.call({op:'poll',code:h.code,token:h.token})
  assert.equal(afterBot.game.turn,0)
+ assert.equal(afterBot.game.players[1].set,true)
 
  // Akhir ronde -> tamu menyambung kembali, countdown mulai, skip lewat 'next' memulai ronde 2
  const r3=d.room(h.code)
@@ -227,3 +250,14 @@ test('LobbyDO · pemulihan penampilan, giliran habis, bot saat terputus, dan ron
  const round3=await d.call({op:'poll',code:h.code,token:h.token})
  assert.equal(round3.game.round,3)
 })
+
+for(const backend of ['Node','LobbyDO']){
+ test(backend+' · tamu melihat isi akuarium setelah tuan rumah memindahkan ikan',async t=>{
+  const {call}=backend==='Node'?{call:local}:durable(t)
+  const h=await call({op:'create',private:true,size:2,decks:1,playerId:'PLR-FI0001',name:'Tuan',avatar:0,decor:[5],tank:[1]})
+  const g=await call({op:'join',code:h.code,playerId:'PLR-FI0002',name:'Tamu',avatar:1})
+  assert.deepEqual(g.tank,[1])
+  await call({op:'style',code:h.code,token:h.token,decor:[5],tank:[2,4,0]})
+  assert.deepEqual((await call({op:'poll',code:h.code,token:g.token})).tank,[2,4])
+ })
+}

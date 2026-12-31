@@ -1,3 +1,4 @@
+import {cleanLeague} from './public/rivals.js'
 import { DurableObject } from "cloudflare:workers";
 import { deal, commit, view, spectatorView, bot, expireTurn, normalizeRules, minDecksFor } from "./public/game.js";
 
@@ -48,6 +49,7 @@ const checkEndCountdown = (r, now) => {
   }
   return false;
 };
+const cleanTank=(decor,fish)=>decor.includes(5)&&Array.isArray(fish)?fish.filter(id=>Number.isInteger(id)&&id>=0&&id<5).slice(0,2):[]
 const cleanStyle = (st) => ({
   wall: Number.isInteger(st?.wall) && st.wall >= 0 && st.wall <= 4 ? st.wall : 0,
   floor: Number.isInteger(st?.floor) && st.floor >= 0 && st.floor <= 4 ? st.floor : 0,
@@ -314,6 +316,7 @@ export class LobbyDO extends DurableObject {
         if (existing.private && existing.ownerId && existing.ownerId === playerId) {
           r = existing;
           r.decor = decor;
+          r.tank = cleanTank(decor,b.tank);
           r.style = style;
           if (!r.game) {
             r.size = b.size;
@@ -344,6 +347,7 @@ export class LobbyDO extends DurableObject {
           private: !!b.private,
           ownerId: b.private ? playerId : null,
           decor,
+          tank: cleanTank(decor,b.tank),
           style,
           members: [],
           players: null,
@@ -401,6 +405,15 @@ export class LobbyDO extends DurableObject {
     const hostIdx = m.findIndex((x) => now - x.last < 60000);
 
     if (!r.game && r.private) {
+      if (
+        !m[i].seated &&
+        (b.op === "poll" || b.op === "sit") &&
+        [b.x, b.y, b.dir].every(Number.isFinite)
+      ) {
+        m[i].x = Math.max(75, Math.min(725, b.x));
+        m[i].y = Math.max(200, Math.min(520, b.y));
+        m[i].dir = b.dir;
+      }
       if (b.op === "sit") {
         if (!m[i].seated && m.filter((x) => x.seated).length >= r.size)
           fail("Meja sudah penuh (" + r.size + "/" + r.size + ")");
@@ -438,21 +451,13 @@ export class LobbyDO extends DurableObject {
         r.v++;
         dirty = true;
       }
-      if (
-        !m[i].seated &&
-        b.op === "poll" &&
-        [b.x, b.y, b.dir].every(Number.isFinite)
-      ) {
-        m[i].x = Math.max(75, Math.min(725, b.x));
-        m[i].y = Math.max(200, Math.min(520, b.y));
-        m[i].dir = b.dir;
-      }
     }
 
     if (r.private && b.op === "style") {
       if (i !== hostIdx) fail("Hanya tuan rumah yang mengatur rumah");
       r.style = cleanStyle(b.style);
       if (Array.isArray(b.decor)) {
+        r.tank = cleanTank(b.decor,b.tank);
         r.decor = [1, 2, 3, 4, 5].filter((k) => b.decor.includes(k));
       }
       r.v++;
@@ -552,6 +557,7 @@ export class LobbyDO extends DurableObject {
       now: Date.now(),
       private: r.private,
       decor: r.private ? r.decor : [],
+      tank: r.private ? r.tank : [],
       style: r.private ? r.style : undefined,
       host: m.findIndex((x) => now - x.last < 60000),
       ownerName: m[0]?.name,
@@ -644,9 +650,11 @@ function sanitizeProfile(raw, base) {
     registered: true,
     accessory:[1,2,3].includes(raw?.accessory)?raw.accessory:0,avatar:[0,1,2,3,4,5,6,7].includes(raw?.avatar) ? raw.avatar : 0,
     outfit: Number.isInteger(raw?.outfit) && raw.outfit >= 0 && raw.outfit <= 7 ? raw.outfit : 0,
-    skin: [0, 1, 2, 3, 4].includes(raw?.skin) ? raw.skin : 0,
+    metOyen:!!raw?.metOyen,league:cleanLeague(raw?.league), skin:[0,1,2,3,4,5].includes(raw?.skin) ? raw.skin : 0,
     coins: num(raw?.coins, 25),
     fruit: num(raw?.fruit, 0),
+    fish: arr(raw?.fish).filter(i=>i>=0&&i<5).slice(0,12),
+    tank: cleanTank(decor,raw?.tank),
     bag: [0, 1, 2].includes(raw?.bag) ? raw.bag : 0,
     bagItems,
     rounds: num(raw?.rounds, 0),
