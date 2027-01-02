@@ -1,3 +1,4 @@
+import {credit} from './wallet.js'
 import {isShopOpen,residentMission,residents,windowFor} from './stories.js'
 import {good} from './stickers.js'
 import {portrait} from './actor.js'
@@ -78,8 +79,12 @@ export function createMinigames({effect=()=>{},user,show,btn,msg,dlg,store,tasks
   const base=tasks[i][2],target=i===0||i===7?3:6
   const pay=Math.ceil(base*Math.min(total,target)/target)+Math.min(10,Math.max(0,total-target)*2)
   user.cool[i]=Date.now()+90000
-  user.coins+=pay;store({kind:'coin',amount:pay})
-  msg('Waktu habis! '+total+' '+unit[i]+', +'+pay+' koin')
+  credit(user,'work',pay,i+'-'+user.cool[i],[i,total]);store({kind:'coin',amount:pay})
+  const resident=i===4?1:i===3?2:null
+  const q=resident==null?null:user.quests?.[resident]
+  const n=residents[resident],w=n&&windowFor(n)
+  const bonus=q&&!q.kind&&!q.done&&w.open&&q.start===w.start&&q.before<user.cool[i]
+  msg('+'+pay+' koin upah. '+(bonus?'Temui '+n.name+' untuk mengambil bonus '+n.reward+' koin.':total+' '+unit[i]))
  }
  function running(me){
   if(cur!==me||!dlg.open)return false
@@ -214,7 +219,8 @@ export function createMinigames({effect=()=>{},user,show,btn,msg,dlg,store,tasks
 
  // 3. BUTIK PITA — CONVEYOR KAIN (CANVAS)
  function startConveyor(){
-  const [title]=tasks[4]
+  const q=user.quests?.[1],w=windowFor(residents[1])
+  const title=w.open&&!q?.kind&&q?.start===w.start&&!q.done&&!(user.cool[4]>q.before)?'Misi Boba - Pilah kain':'Kerja - Pilah kain'
   const order=shuffle([0,1,2,3])
   if(order[0]===lastConveyorStart)order.push(order.shift())
   lastConveyorStart=order[0]
@@ -223,15 +229,32 @@ export function createMinigames({effect=()=>{},user,show,btn,msg,dlg,store,tasks
   const me=cur
   const trayHTML=()=>{
    const f=fabrics[me.targets[me.waveIdx]]
-   return swatchSvg(f)+'<div style="line-height:1.25"><b style="display:block;font-size:14px">Tap '+f.name+'!</b><small style="color:#7a563f">Terkumpul '+me.waveGot+' dari 2</small></div>'
+   return swatchSvg(f)+'<div style="line-height:1.25"><b style="display:block;font-size:14px">Pilih '+f.name+'!</b><small style="color:#7a563f">Terkumpul '+me.waveGot+' dari 2</small></div>'
   }
   const head=timerHead(me)+'<div id="mgTray" class="mgTray" style="min-height:48px;padding:4px 10px">'+trayHTML()+'</div>'
   show(title,head+'<canvas id="mgCanvas" width="360" height="220"></canvas>')
   const canvas=dlg.querySelector('#mgCanvas'),ctx=canvas.getContext('2d')
   const lanes=[68,154]
+  canvas.dataset.padGame='belt'
+  canvas.insertAdjacentHTML('afterend','<small class="padOnly">Pilih kain dengan tombol arah. Tekan <b></b> untuk mengambilnya.</small>')
+  let selected
+  const visibleRolls=()=>me.rolls.filter(r=>r.x>=8&&r.x<=352)
+  canvas.padInput=i=>{
+   const rolls=visibleRolls()
+   if(!rolls.length)return
+   if(!rolls.includes(selected))selected=rolls[0]
+   if(i===0)return pick(selected.x,selected.y)
+   const other=rolls.filter(r=>i===12?r.y<selected.y:i===13?r.y>selected.y:i===14?r.x<selected.x:r.x>selected.x)
+   const distance=r=>Math.abs(r.x-selected.x)+Math.abs(r.y-selected.y)
+   selected=other.sort((a,b)=>distance(a)-distance(b))[0]||selected
+  }
   canvas.onpointerdown=e=>{
    if(!running(me)||performance.now()<me.retryAt)return
    const b=canvas.getBoundingClientRect(),u=(e.clientX-b.left)*360/b.width,v=(e.clientY-b.top)*220/b.height
+   pick(u,v)
+  }
+  function pick(u,v){
+   if(!running(me)||performance.now()<me.retryAt)return
    const idx=me.rolls.findIndex(r=>Math.hypot(u-r.x,v-r.y)<30)
    if(idx<0)return
    effect('fabric')
@@ -287,6 +310,15 @@ export function createMinigames({effect=()=>{},user,show,btn,msg,dlg,store,tasks
     else if(f.pat===2){ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.fill()}
     else{ctx.strokeStyle='#fff3c4';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-7,-16);ctx.lineTo(-7,16);ctx.moveTo(7,-16);ctx.lineTo(7,16);ctx.moveTo(-20,0);ctx.lineTo(20,0);ctx.stroke()}
     ctx.restore()
+   }
+   if(document.documentElement.dataset.padHint){
+    const rolls=visibleRolls()
+    if(!rolls.includes(selected))selected=rolls[0]
+    if(selected){
+     ctx.beginPath();ctx.arc(selected.x,selected.y,31,0,Math.PI*2)
+     ctx.strokeStyle='#402214';ctx.lineWidth=7;ctx.stroke()
+     ctx.strokeStyle='#ffe438';ctx.lineWidth=4;ctx.stroke()
+    }
    }
    for(let k=me.floats.length-1;k>=0;k--){
     const fl=me.floats[k];fl.y-=38*dt;fl.life-=dt*1.4
@@ -555,6 +587,8 @@ export function createMinigames({effect=()=>{},user,show,btn,msg,dlg,store,tasks
   watch(me)
   const canvas=dlg.querySelector('#mgCanvas'),ctx=canvas.getContext('2d')
   const moveTo=clientX=>{const b=canvas.getBoundingClientRect();me.bx=Math.max(32,Math.min(328,(clientX-b.left)*360/b.width))}
+  canvas.dataset.padGame='basket'
+  canvas.insertAdjacentHTML('afterend','<small class="padOnly">Gerakkan keranjang dengan analog kiri atau tombol arah.</small>')
   canvas.onpointerdown=e=>moveTo(e.clientX)
   canvas.onpointermove=e=>{if(e.buttons||e.pointerType==='touch')moveTo(e.clientX)}
   keyDown=e=>me.keys.add(e.key.toLowerCase())

@@ -1,3 +1,21 @@
+import {playerAvatars} from './public/rivals.js'
+import {settle} from './economy.js'
+import {sanitizeTournament,TROPHIES} from './public/tournament-rewards.js'
+import {festivalCalendar} from './public/festival.js'
+import {handleTournamentApi,tickAllTournaments,getPublicPromo} from './tournament-online.js'
+const cleanShelfPayload=raw=>{
+ const shelf=[null,null,null],details={},seen=new Set()
+ if(Array.isArray(raw?.shelf))for(let i=0;i<3;i++){
+  const id=raw.shelf[i]
+  if(typeof id==='string'&&Object.hasOwn(TROPHIES,id)&&!seen.has(id)){
+   shelf[i]=id;seen.add(id)
+   const d=raw.details?.[id]
+   if(d&&typeof d==='object')details[id]={id,name:TROPHIES[id].name,wins:Math.max(1,Math.floor(Number(d.wins)||1)),lastAt:Math.max(0,Math.floor(Number(d.lastAt)||0)),lastScore:Math.trunc(Number(d.lastScore)||0),lastWinner:String(d.lastWinner||'').slice(0,24),lastSize:d.lastSize===8?8:4,shiny:!!d.shiny}
+  }
+ }
+ return {shelf,details}
+}
+import {results} from './ranking.js'
 import {cleanLeague} from './public/rivals.js'
 import { DurableObject } from "cloudflare:workers";
 import { deal, commit, view, spectatorView, bot, expireTurn, normalizeRules, minDecksFor } from "./public/game.js";
@@ -69,6 +87,8 @@ export class LobbyDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.rooms = new Map();
+    this.tournaments = new Map();
+    ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS scores (round TEXT, id TEXT, name TEXT, wins INTEGER, matchWins INTEGER, PRIMARY KEY(round,id))')
     this.presence = new Map();
     this.invites = new Map();
     ctx.blockConcurrencyWhile(async () => {
@@ -85,13 +105,29 @@ export class LobbyDO extends DurableObject {
           if (Array.isArray(parsed)) this.rooms = new Map(parsed);
         } catch {}
       }
+      const tRows = this.ctx.storage.sql.exec("SELECT v FROM kv WHERE k = 'tournaments'").toArray();
+      if (tRows.length) {
+        try {
+          const parsed = JSON.parse(tRows[0].v);
+          if (Array.isArray(parsed)) this.tournaments = new Map(parsed);
+        } catch {}
+      }
     });
   }
 
   save() {
+    for(const room of this.rooms.values()){
+      const rows=results(room)
+      for(const p of rows)this.ctx.storage.sql.exec('INSERT OR IGNORE INTO scores VALUES(?,?,?,?,?)',p.round,p.id,p.name,p.wins,p.matchWins)
+      if(rows.length)room.scored=rows[0].round
+    }
     this.ctx.storage.sql.exec(
       "INSERT OR REPLACE INTO kv (k, v) VALUES ('rooms', ?)",
       JSON.stringify([...this.rooms.entries()])
+    );
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO kv (k, v) VALUES ('tournaments', ?)",
+      JSON.stringify([...this.tournaments.entries()])
     );
   }
 
@@ -99,6 +135,7 @@ export class LobbyDO extends DurableObject {
     let changed = false;
     const idle = (x) => now - x.last > 60000;
     for (const [code, r] of this.rooms) {
+      if(r.game&&r.members.every(idle)&&r.members.some(x=>now-x.last<300000))continue
       if (r.members.every(idle)) {
         this.rooms.delete(code);
         changed = true;
@@ -130,12 +167,13 @@ export class LobbyDO extends DurableObject {
         }
       }
     }
+    if (tickAllTournaments(this.tournaments, now)) changed = true;
     return changed;
   }
 
   async alarm() {
     if (this.sweep(Date.now())) this.save();
-    if (this.rooms.size > 0) {
+    if (this.rooms.size > 0 || this.tournaments.size > 0) {
       await this.ctx.storage.setAlarm(Date.now() + 1500);
     }
   }
@@ -144,6 +182,9 @@ export class LobbyDO extends DurableObject {
     if (!targetId) return [];
     const list = (this.invites.get(targetId) || []).filter((inv) => {
       if (now - inv.at > INVITE_TTL_MS) return false;
+      if (inv.isTournament) {
+        return [...this.tournaments.values()].some((t) => t.code === inv.code && t.status === "open");
+      }
       const rm = this.rooms.get(inv.code);
       return !!rm && !rm.game;
     });
@@ -168,6 +209,15 @@ export class LobbyDO extends DurableObject {
         }
       }
     }
+    for (const t of this.tournaments.values()) {
+      const list = t.match ? t.match.players : t.seats;
+      for (const s of list || []) {
+        if (s.role === "human" && now - (s.lastSeen || 0) < 60000) {
+          const key = s.playerId || s.token;
+          active.set(key, { playerId: s.playerId || key, name: s.name, avatar: s.avatar });
+        }
+      }
+    }
     return active;
   }
 
@@ -176,16 +226,17 @@ export class LobbyDO extends DurableObject {
   }
 
   async handleApi(b) {
+    if(b.op==='leaderboard')return {list:this.ctx.storage.sql.exec('SELECT name, SUM(wins) wins, SUM(matchWins) matchWins FROM scores GROUP BY id ORDER BY matchWins DESC,wins DESC,name ASC LIMIT 10').toArray()}
     const now = Date.now();
     const playerId =
       typeof b.playerId === "string"
         ? b.playerId.replace(/[^A-Z0-9-]/g, "").slice(0, 16)
         : "";
     const senderName = cleanName(b.name);
-    const senderAvatar = [0,1,2,3,4,5,6,7].includes(b.avatar) ? b.avatar : 0;
+    const senderAvatar = playerAvatars.includes(b.avatar) ? b.avatar : 0;
     if (playerId) this.presence.set(playerId, { last: now, name: senderName, avatar: senderAvatar });
     if (b.op === "online") {
-      return { serverTime: now, online: this.countOnline(now), invites: this.cleanInvites(playerId, now) };
+      return { serverTime: now, online: this.countOnline(now), invites: this.cleanInvites(playerId, now), promo: getPublicPromo(this.tournaments, now), festival: festivalCalendar(now) };
     }
     if (b.op === "friend_find") {
       const q = String(b.query || "").trim().toLowerCase();
@@ -258,6 +309,22 @@ export class LobbyDO extends DurableObject {
     }
     let dirty = this.sweep(now);
 
+    if (typeof b.op === "string" && b.op.startsWith("t_")) {
+      const verified = b.verified
+        ? { playerId: b.verified.player_id, username: b.verified.username }
+        : null;
+      const res = handleTournamentApi(this.tournaments, b, now, {
+        verified,
+        regularRooms: this.rooms,
+        invites: this.invites,
+      });
+      this.save();
+      if (this.rooms.size > 0 || this.tournaments.size > 0) {
+        await this.ctx.storage.setAlarm(Date.now() + 1500);
+      }
+      return res;
+    }
+
     if (b.op === "list") {
       if (dirty) this.save();
       return [...this.rooms.values()]
@@ -271,7 +338,7 @@ export class LobbyDO extends DurableObject {
     }
     const member = {
       playerId,
-      outfit: Number.isInteger(b.outfit) && b.outfit >= 0 && b.outfit <= 7 ? b.outfit : 0,
+      outfit: Number.isInteger(b.outfit) && b.outfit >= 0 && b.outfit <= 8 ? b.outfit : 0,
       x: 400,
       y: 481,
       dir: -1.57,
@@ -280,7 +347,7 @@ export class LobbyDO extends DurableObject {
         String(b.name || "Tamu")
           .replace(/[^\p{L}\d _-]/gu, "")
           .slice(0, 14) || "Tamu",
-      accessory:[1,2,3].includes(b.accessory)?b.accessory:0,avatar:[0,1,2,3,4,5,6,7].includes(b.avatar) ? b.avatar : 0,
+      accessory:[1,2,3,4,5].includes(b.accessory)?b.accessory:0,avatar:playerAvatars.includes(b.avatar) ? b.avatar : 0,
       token: hex(24).toLowerCase(),
       last: now,
     };
@@ -305,6 +372,7 @@ export class LobbyDO extends DurableObject {
         (k) => Array.isArray(b.decor) && b.decor.includes(k)
       );
       const style = cleanStyle(b.style);
+      const shelf = cleanShelfPayload(b.shelf);
       const desired =
         b.private &&
         typeof b.houseCode === "string" &&
@@ -313,11 +381,13 @@ export class LobbyDO extends DurableObject {
           : null;
       if (desired && this.rooms.has(desired)) {
         const existing = this.rooms.get(desired);
-        if (existing.private && existing.ownerId && existing.ownerId === playerId) {
+        const ownerAccount=existing.ownerToken?existing.ownerAccount:existing.members[0]?.account
+        if(existing.private && existing.ownerId && existing.ownerId === playerId && (!ownerAccount||ownerAccount===b.verified?.player_id)) {
           r = existing;
           r.decor = decor;
           r.tank = cleanTank(decor,b.tank);
           r.style = style;
+          r.shelf = shelf;
           if (!r.game) {
             r.size = b.size;
             r.decks = b.decks;
@@ -349,6 +419,7 @@ export class LobbyDO extends DurableObject {
           decor,
           tank: cleanTank(decor,b.tank),
           style,
+          shelf,
           members: [],
           players: null,
           v: 0,
@@ -371,6 +442,11 @@ export class LobbyDO extends DurableObject {
         fail("Meja penuh atau sudah bermain");
       }
       member.x = 220 + (m.length % 6) * 70;
+      if(b.verified){
+        if(m.some(x=>x.account===b.verified.player_id))fail('Akun sudah di meja ini')
+        member.account=b.verified.player_id
+        member.accountName=b.verified.username
+      }
       m.push(member);
       token = member.token;
       r.v++;
@@ -384,11 +460,11 @@ export class LobbyDO extends DurableObject {
     }
     m[i].last = now;
     if (b.op === "poll" && r.private) {
-      if (Number.isInteger(b.outfit) && b.outfit >= 0 && b.outfit <= 7 && m[i].outfit !== b.outfit) {
+      if (Number.isInteger(b.outfit) && b.outfit >= 0 && b.outfit <= 8 && m[i].outfit !== b.outfit) {
         m[i].outfit = b.outfit;
         dirty = true;
       }
-      if ([0, 1, 2, 3].includes(b.accessory) && m[i].accessory !== b.accessory) {
+      if ([0, 1, 2, 3, 4, 5].includes(b.accessory) && m[i].accessory !== b.accessory) {
         m[i].accessory = b.accessory;
         dirty = true;
       }
@@ -402,7 +478,13 @@ export class LobbyDO extends DurableObject {
       dirty = true;
     }
 
-    const hostIdx = m.findIndex((x) => now - x.last < 60000);
+    if(r.private&&(b.op==='create'||!r.ownerToken)){
+     const owner=b.op==='create'?m[i]:m[0]
+     r.ownerToken=owner.token
+     r.ownerName=owner.name
+     r.ownerAccount=owner.account||null
+    }
+    const hostIdx=r.private?m.findIndex(x=>x.token===r.ownerToken&&now-x.last<60000):m.findIndex((x) => now - x.last < 60000)
 
     if (!r.game && r.private) {
       if (
@@ -460,6 +542,7 @@ export class LobbyDO extends DurableObject {
         r.tank = cleanTank(b.decor,b.tank);
         r.decor = [1, 2, 3, 4, 5].filter((k) => b.decor.includes(k));
       }
+      if (b.shelf) r.shelf = cleanShelfPayload(b.shelf);
       r.v++;
       dirty = true;
     }
@@ -559,8 +642,9 @@ export class LobbyDO extends DurableObject {
       decor: r.private ? r.decor : [],
       tank: r.private ? r.tank : [],
       style: r.private ? r.style : undefined,
-      host: m.findIndex((x) => now - x.last < 60000),
-      ownerName: m[0]?.name,
+      shelf: r.private ? r.shelf : undefined,
+      host:hostIdx,othersPresent:m.some((x,k)=>k!==i&&now-x.last<60000),
+      ownerName:r.ownerName??m[0]?.name,
       code: r.code,
       token,
       me: i,
@@ -591,7 +675,7 @@ export class LobbyDO extends DurableObject {
   }
 }
 
-const ACCOUNT_OPS = new Set(["register", "login", "profile_get", "profile_save", "leaderboard"]);
+const ACCOUNT_OPS = new Set(["register", "login", "logout", "profile_get", "profile_save", "leaderboard"]);
 const toHex = (buf) =>
   Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
 const fromHex = (h) =>
@@ -648,9 +732,10 @@ function sanitizeProfile(raw, base) {
     playerId: base.playerId,
     houseCode: base.houseCode,
     registered: true,
-    accessory:[1,2,3].includes(raw?.accessory)?raw.accessory:0,avatar:[0,1,2,3,4,5,6,7].includes(raw?.avatar) ? raw.avatar : 0,
-    outfit: Number.isInteger(raw?.outfit) && raw.outfit >= 0 && raw.outfit <= 7 ? raw.outfit : 0,
-    metOyen:!!raw?.metOyen,league:cleanLeague(raw?.league), skin:[0,1,2,3,4,5].includes(raw?.skin) ? raw.skin : 0,
+    accessory:raw?.accessory===5&&!(cleanLeague(raw?.league)?.stats?.[3]?.win>0)?0:[1,2,3,4,5].includes(raw?.accessory)?raw.accessory:0,avatar:playerAvatars.includes(raw?.avatar) ? raw.avatar : 0,
+    outfit: Number.isInteger(raw?.outfit) && raw.outfit >= 0 && raw.outfit <= 8 ? raw.outfit : 0,
+    metOyen:!!raw?.metOyen,league:cleanLeague(raw?.league), skin:[0,1,2,3,4,5,6,7,8].includes(raw?.skin) ? raw.skin : 0,
+    tournament: sanitizeTournament(raw?.tournament),
     coins: num(raw?.coins, 25),
     fruit: num(raw?.fruit, 0),
     fish: arr(raw?.fish).filter(i=>i>=0&&i<5).slice(0,12),
@@ -683,6 +768,18 @@ function sanitizeProfile(raw, base) {
     quests: raw?.quests && typeof raw.quests === "object" ? raw.quests : {},
   };
 }
+const lifetime=30*86400000
+const newSession=()=>Date.now()+'.'+hex(24)
+function sessionCookie(token){
+ return '__Host-remi='+token+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='+(token?lifetime/1000:0)
+}
+async function throttle(db,key){
+ await db.prepare('CREATE TABLE IF NOT EXISTS login_limits (id TEXT PRIMARY KEY, until_ms INTEGER, attempts INTEGER)').run()
+ const now=Date.now()
+ await db.prepare('DELETE FROM login_limits WHERE until_ms<=?').bind(now).run()
+ const r=await db.prepare('INSERT INTO login_limits VALUES(?,?,1) ON CONFLICT(id) DO UPDATE SET attempts=attempts+1 RETURNING attempts').bind(key,now+300000).first()
+ if(r.attempts>12)fail('Terlalu banyak percobaan. Coba lagi dalam 5 menit.')
+}
 async function handleAccount(b, db) {
   const now = Date.now();
   if (b.op === "register") {
@@ -699,12 +796,13 @@ async function handleAccount(b, db) {
     if (exists) fail("Username sudah dipakai");
     const playerId = "PLR-" + hex(3);
     const houseCode = hex(3);
-    const authToken = hex(24).toLowerCase();
+    const authToken = newSession();
     const pinHash = await hashPin(pin);
     const profile = sanitizeProfile(
-      { ...(b.profile || {}), avatar: b.avatar ?? b.profile?.avatar },
+      { ...(b.profile?.registered===true ? b.profile : {}), avatar: b.avatar ?? b.profile?.avatar },
       { username, playerId, houseCode }
     );
+    profile._rev=0
     await db
       .prepare(
         "INSERT INTO users (player_id, username, username_lower, pin_hash, house_code, profile_json, auth_token, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
@@ -724,7 +822,13 @@ async function handleAccount(b, db) {
       .bind(key, key)
       .first();
     if (!row || !(await verifyPin(pin, row.pin_hash))) fail("Username/ID atau PIN salah");
-    return { authToken: row.auth_token, profile: JSON.parse(row.profile_json) };
+    const authToken=newSession()
+    await db.prepare('UPDATE users SET auth_token=? WHERE player_id=?').bind(authToken,row.player_id).run()
+    return {authToken,profile:JSON.parse(row.profile_json)};
+  }
+  if(b.op==='logout'){
+    await db.prepare('UPDATE users SET auth_token=? WHERE auth_token=?').bind('closed-'+hex(24),b.authToken).run()
+    return {ok:true}
   }
   if (b.op === "profile_get") {
     const tok = String(b.authToken || "");
@@ -734,50 +838,37 @@ async function handleAccount(b, db) {
       .bind(tok)
       .first();
     if (!row) fail("Sesi akun tidak valid");
+    if(b.legacy){
+      const authToken=newSession()
+      const change=await db.prepare('UPDATE users SET auth_token=? WHERE auth_token=?').bind(authToken,tok).run()
+      if(!(change.meta?.changes??change.changes))fail('Sesi akun tidak valid')
+      return {authToken,profile:JSON.parse(row.profile_json)}
+    }
     return { profile: JSON.parse(row.profile_json) };
   }
   if (b.op === "profile_save") {
     const tok = String(b.authToken || "");
     if (!tok) fail("Sesi akun tidak valid");
     const row = await db
-      .prepare("SELECT player_id, username, house_code FROM users WHERE auth_token = ?")
+      .prepare("SELECT player_id, username, house_code, profile_json FROM users WHERE auth_token = ?")
       .bind(tok)
       .first();
     if (!row) fail("Sesi akun tidak valid");
+    const prior=JSON.parse(row.profile_json)
+    if(b.writeId && b.writeId===prior._write)return {ok:true,rev:prior._rev}
+    if((b.profile?._rev??0)!==(prior._rev??0)||b.profile?.playerId!==row.player_id)return {conflict:true,profile:prior}
     const profile = sanitizeProfile(b.profile || {}, {
       username: row.username,
       playerId: row.player_id,
       houseCode: row.house_code,
     });
-    await db
-      .prepare("UPDATE users SET profile_json = ?, updated_at = ? WHERE auth_token = ?")
-      .bind(JSON.stringify(profile), now, tok)
-      .run();
-    return { ok: true, updatedAt: now };
-  }
-  if (b.op === "leaderboard") {
-    const res = await db
-      .prepare("SELECT profile_json FROM users ORDER BY updated_at DESC LIMIT 50")
-      .all();
-    const list = (res.results || [])
-      .map((r) => {
-        try {
-          const p = JSON.parse(r.profile_json);
-          return {
-            name: p.name,
-            avatar: p.avatar || 0,
-            wins: p.wins || 0,
-            matchWins: p.matchWins || 0,
-            coins: p.coins || 0,
-          };
-        } catch {
-          return null;
-        }
-      })
-      .filter(Boolean)
-      .sort((a, b) => b.matchWins - a.matchWins || b.wins - a.wins || b.coins - a.coins)
-      .slice(0, 10);
-    return { list };
+    settle(prior,profile,b.profile)
+    profile._rev=(prior._rev||0)+1
+    profile._write=String(b.writeId||'').slice(0,64)
+    const result=await db.prepare("UPDATE users SET profile_json = ?, updated_at = ? WHERE auth_token = ? AND profile_json = ?")
+      .bind(JSON.stringify({...prior,...profile}), now, tok,row.profile_json).run()
+    if(!(result.meta?.changes??result.changes))return {retry:true}
+    return {ok:true,rev:profile._rev,updatedAt:now}
   }
 }
 
@@ -789,10 +880,36 @@ export default {
         const ct = request.headers.get("content-type") || "";
         if (!ct.includes("application/json")) fail("Format salah");
         const raw = await request.text();
-        if (raw.length > 16384) fail("Terlalu besar");
+        if (raw.length > 65536) fail("Terlalu besar");
         const body = JSON.parse(raw);
-        if (ACCOUNT_OPS.has(body?.op)) {
-          return Response.json(await handleAccount(body, env.DB));
+        delete body.verified
+        if(['create','join','t_create','t_join','t_active','t_invite'].includes(body.op)){
+          const tok=request.headers.get('cookie')?.match(/(?:^|; *)__Host-remi=([^;]+)/)?.[1]
+          if(tok&&Number(tok.split('.')[0])+lifetime>Date.now()){
+            body.verified=await env.DB.prepare('SELECT player_id, username FROM users WHERE auth_token=?').bind(tok).first()
+            if(body.verified)body.playerId=body.verified.player_id
+          }
+        }
+        if (ACCOUNT_OPS.has(body?.op)&&body.op!=='leaderboard') {
+          const origin=request.headers.get('origin')
+          if(origin&&origin!==url.origin)fail('Asal permintaan tidak sesuai')
+          const cookie=request.headers.get('cookie')?.match(/(?:^|; *)__Host-remi=([^;]+)/)?.[1]
+          body.legacy=!cookie&&body.op==='profile_get'&&/^[a-f0-9]{48}$/i.test(body.authToken)
+          body.authToken=body.legacy?body.authToken:cookie||''
+          if(['profile_get','profile_save'].includes(body.op)&&!body.legacy&&
+            (!/^\d+\.[a-f0-9]{48}$/i.test(body.authToken)||Number(body.authToken.split('.')[0])+lifetime<Date.now()))fail('Sesi akun tidak valid')
+          if(['register','login'].includes(body.op)){
+            const ip=request.headers.get('cf-connecting-ip')||'local'
+            await throttle(env.DB,body.op+':'+ip)
+            if(body.op==='login')await throttle(env.DB,'user:'+String(body.username).trim().toLowerCase().slice(0,64))
+          }
+          const result=await handleAccount(body,env.DB)
+          const headers={'Cache-Control':'no-store'}
+          if(result.authToken){
+            headers['Set-Cookie']=sessionCookie(result.authToken)
+            result.authToken='cookie'
+          }else if(body.op==='logout')headers['Set-Cookie']=sessionCookie('')
+          return Response.json(result,{headers});
         }
         if (body?.op === "friend_find") {
           const q = String(body.query || "").trim().toLowerCase();

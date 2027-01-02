@@ -1,15 +1,15 @@
 import {canChallenge,requiredLevel,rivals,medals,daily,cleanLeague} from './rivals.js'
-import {conversation,now,minute,clock,routine,isActiveAt} from './stories.js'
+import {conversation,now,minute,clock,routine,isActiveAt,isResidentActive,villageTime} from './stories.js'
 
 export const gathering=new Map()
-export function availability(i,m=minute()){
+export function availability(i,m=minute(),t=villageTime(m)){
  const n=rivals[i]
  if(i===4||i===5){if(m>=450&&m<690)return 'Di kafe'}
  if((i===6||i===10)&&m>=870&&m<1170)return 'Di kafe'
  if((i===7||i===11)&&isActiveAt(1080,360,m))return 'Di pos'
- if(!isActiveAt(n.start,n.end,m))return i>=12?'Di luar kampung':'Tidur'
+ if(i<4?!isResidentActive(i,m,t):!isActiveAt(n.start,n.end,m))return i>=12?'Di luar kampung':'Tidur'
  if(i<4){
-  const site=routine(i,m).inside
+  const site=routine(i,t).inside
   if(site===1)return 'Di pos'
   if(site===[0,4,3,-1][i])return 'Bekerja'
  }
@@ -17,7 +17,7 @@ export function availability(i,m=minute()){
 }
 const busy=s=>['Bekerja','Tidur','Di luar kampung'].includes(s)
 export function nextFree(i,t){
- for(let j=0;j<=1440;j++)if(!busy(availability(i,(t+j)%1440)))return t+j
+ for(let j=0;j<=1440;j++)if(!busy(availability(i,(t+j)%1440,t+j)))return t+j
 }
 export function challenges({user,show,btn,avatar,msg,dlg,postBack,toPost,configure,canNotify,save}){
  let chosen=[],returnToList=false,queue={},owner,tab=0,arrivalTimer

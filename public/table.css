@@ -219,3 +219,6 @@
  .ceki .rivals.many b{font-size:.76em;max-width:8ch}
  .ceki .rivals.many small{font-size:.68em}
 }
+
+.result .matchMedal{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px auto 4px;width:fit-content;max-width:100%;padding:5px 16px;border-radius:24px;background:linear-gradient(#fff1a9,#ffc54b);box-shadow:inset 0 -3px #db8f24;color:#60340d;font:900 15px/1.2 Nunito,sans-serif}
+.result .matchMedal .ti{width:26px;height:26px;flex:none}

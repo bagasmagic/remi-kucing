@@ -45,7 +45,7 @@ export function fishing(user,{show,btn,store,dlg,effect,canDecorate,feed,onStyle
  }
  function cast(){
   if(!hasSpace()){show('Tas penuh','<p>Jual ikan di Warung atau pindahkan ke akuarium dulu.</p>'+link());return}
-  show('Mancing di kali','<canvas width="640" height="342" style="display:block;width:100%;max-height:36vh;border-radius:16px;border:2px solid #493638"></canvas><p aria-live="polite" style="min-height:2.6em;margin:8px 0"></p><button type="button" class="primary wide">Lempar kail</button>','fishing')
+  show('Mancing di kali','<canvas width="640" height="342" style="display:block;width:100%;max-height:36vh;border-radius:16px;border:2px solid #493638"></canvas><p aria-live="polite" style="min-height:2.6em;margin:8px 0"></p><button data-pad-fish type="button" class="primary wide">Lempar kail</button>','fishing')
   const canvas=dlg.querySelector('canvas'),g=canvas.getContext('2d'),button=dlg.querySelector('.primary'),hint=dlg.querySelector('p')
   let phase='ready',bite=0,hits=0,miss=0,center=0,start=0,deadline=0
   const flight=740,reel=530

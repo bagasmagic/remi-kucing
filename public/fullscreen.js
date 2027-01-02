@@ -22,3 +22,28 @@ if ((matchMedia('(pointer:coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/
  document.addEventListener('click',expand,true)
  if(navigator.userActivation?.isActive)expand()
 }
+
+// Use document fullscreen so Escape can exit even when a game dialog is open.
+if (!/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+ const root=document.documentElement
+ const enter=root.requestFullscreen||root.webkitRequestFullscreen
+ const leave=document.exitFullscreen||document.webkitExitFullscreen
+ let pending=false
+ window.addEventListener('keydown',async e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return
+  const active=document.fullscreenElement||document.webkitFullscreenElement
+  if(e.key!=='F11'&&!(e.key==='Escape'&&active===root))return
+  if(active&&active!==root)return
+  if(!enter||!leave||(document.fullscreenEnabled??document.webkitFullscreenEnabled)===false)return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+  if(e.repeat||pending)return
+  pending=true
+  try{
+   if(active)await leave.call(document)
+   else await enter.call(root)
+  }catch(error){
+   console.warn('Fullscreen',error)
+  }finally{pending=false}
+ },true)
+}

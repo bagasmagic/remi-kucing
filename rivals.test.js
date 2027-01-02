@@ -7,8 +7,8 @@ global.localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)}
 const {availability,nextFree}=await import('./public/challenges.js')
 const {residents}=await import('./public/stories.js')
 const human={name:'Tester',avatar:0}
-test('Semua 24 lawan tersedia dalam sehari dan cocok dengan data misi',()=>{
- assert.equal(new Set(rivals.map(n=>n.name)).size,24)
+test('Semua 28 lawan tersedia dalam sehari dan cocok dengan data misi',()=>{
+ assert.equal(new Set(rivals.map(n=>n.name)).size,28)
  for(const {id,name,avatar} of rivals){
   if(id<4){
    assert.equal(residents[id].name,name)

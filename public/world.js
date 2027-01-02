@@ -1,3 +1,4 @@
+import {setWindowTerrain} from './views.js'
 import {mist,reflect,bridgeGlow,vignette} from './river.js'
 import {contact,falloff,silhouette,cast,bloom,sunEdge,grade} from './lighting.js'
 import {rainAt,ripples,shower,roadWater,wetRoads} from './weather.js'
@@ -5,7 +6,7 @@ import {rivals,outings} from './rivals.js'
 import {gathering,availability} from './challenges.js'
 import {good,homeSticker,natureSticker,buildingSticker} from './stickers.js'
 import {tiles,drawBlossom,scatterGrain} from './art.js'
-import {time as villageTime,routine,residents,residentChatter,pairChatter,isActiveAt,isShopOpen,minute,windowFor,light} from './stories.js'
+import {time as villageTime,routine,residents,residentChatter,pairChatter,isActiveAt,isShopOpen,minute,hasFavor,light} from './stories.js'
 import {createGait} from './audio.js'
 
 import {drawActor} from './actor.js'
@@ -168,6 +169,24 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
   box(-sw/2+4,sy+4,sw-8,32,signBg[i],null,0,4)
   text(title,0,sy+20,title.length>10?21:24)
   for(const sx of [-sw/2+9,sw/2-9])oval(sx,sy+20,2.2,2.2,'#ffc671',null)
+  if(i===1&&typeof window!=='undefined'&&window.__festivalPhase&&window.__festivalPhase!=='closed'){
+   const fp=window.__festivalPhase
+   // H-3..open: small warm festival poster on Pos Ronda post
+   box(bw/2-44,-72,26,34,'#fff2cc',ink,2,3)
+   box(bw/2-40,-68,18,8,'#c6473a',null,0,1)
+   // H-1..open: festive pennant banners across the eave
+   if(fp==='h1'||fp==='open'){
+    ctx.strokeStyle=ink;ctx.lineWidth=2
+    ctx.beginPath();ctx.moveTo(-bw/2+18,-102);ctx.quadraticCurveTo(0,-84,bw/2-18,-102);ctx.stroke()
+    const cols=['#e05a47','#ffca4f','#fff2cc','#d47a3e']
+    for(let k=0;k<7;k++){
+     const px=-bw/2+34+k*((bw-68)/6),py=-96+Math.sin((k/6)*Math.PI)*10
+     ctx.fillStyle=cols[k%cols.length]
+     ctx.beginPath();ctx.moveTo(px-8,py);ctx.lineTo(px+8,py);ctx.lineTo(px,py+15);ctx.closePath();ctx.fill()
+     ctx.stroke()
+    }
+   }
+  }
   ctx.restore()
  }
 
@@ -292,6 +311,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
    },1,.75)
   }
  }),1)
+ setWindowTerrain(terrain)
  sites.forEach((b,i)=>{
   sprite(b.x,b.y,500,425,()=>shop(i,b),b.y+7,1.65,'roof')
   blocks.push((x,y)=>{
@@ -307,11 +327,10 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
     return
    }
    if(!hasMission(i))return
-   const by=b.y-b.h-145+Math.sin(t*.006+i)*6
+   const by=b.y-b.h-145+(calm?0:Math.sin(t*.0015+i)*6)
    put(b.x,by,()=>{
-    oval(0,3,17,17,'rgba(45,25,18,.22)',null)
-    oval(0,0,17,17,'#ffcf48',ink,2.4)
-    text('!',0,1,22,ink)
+    oval(0,0,12,12,'#ffcf48',ink,2.4)
+    text('!',0,1,16,ink)
    })
   }})
  })
@@ -516,18 +535,22 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
   dist(x-px,y-pz)<155||
   neighbours.some(n=>n!==self&&n.inside==null&&dist(n.x-px,n.z-pz)<155)||
   allCats.some(c=>c!==self&&c.active!==false&&dist(c.x-px,c.z-pz)<155)
+ function favorMark(px,pz,t,height=99){
+  const lift=calm?0:Math.sin(t*.0015)*3
+  put(px,pz-height-clearance-lift,()=>{
+   oval(0,0,13,13,'#fffdf2',null)
+   oval(0,0,10,10,'#ffcf48',ink,1.6)
+   text('!',0,1,15,ink)
+  })
+ }
  const neighbours=residents.map((n,i)=>{
   const person={x:0,z:0,draw(t){
-   const open=windowFor(n).open
+   const open=hasFavor(user,i)
    if(person.inside!=null)return
+   if(open)favorMark(person.x,person.z,t)
    outdoorCat({x:person.x,y:person.z,dir:person.dir,moving:true,time:t,scale:1.0,avatar:n.avatar,outfit:n.outfit,accessory:n.accessory,id:'neighbour'+i})
-   if(dist(x-person.x,y-person.z)<125)put(person.x,person.z-86-clearance+Math.sin(t*.003+i)*2,()=>{
-    const nw=Math.max(46,n.name.length*6.4+16)
-    box(-nw/2,-9,nw,18,open?'#ffd66bee':'#fff9ebdd',ink,1.2,9)
-    text(n.name+(open?' !':''),0,0,10.5,ink)
-   })
    const chat=hasListener(person.x,person.z,person)?residentChatter(i,t/1000,{minute:minute(),user,place:'jalan'}):''
-   if(chat)comicBubble(chat,person.x,person.z-114-clearance)
+   if(chat&&!open)comicBubble(chat,person.x,person.z-114-clearance)
   }}
   objects.push(person);return person
  })
@@ -561,14 +584,10 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
     }
     cat.x=px;cat.z=pz
     outdoorCat({x:px,y:pz,dir:d,moving,time:t,scale:.96,avatar:av,outfit,accessory,id:'vcat'+pi+'_'+side})
-    if(dist(x-px,y-pz)<95)put(px,pz-80-clearance,()=>{
-     const nw=Math.max(42,name.length*6.2+14)
-     box(-nw/2,-9,nw,18,'#fff9ebdd',ink,1.2,9)
-     text(name,0,0,10.5,ink)
-    })
     const cyc=sec%10
     const speaking=!moving&&(side?cyc>=5.6&&cyc<9.2:cyc>=1.0&&cyc<4.6)
-    if(speaking&&hasListener(px,pz,cat)){
+    if(hasFavor(user,id))favorMark(px,pz,t)
+    else if(speaking&&hasListener(px,pz,cat)){
      comicBubble(pairChatter(pr.id,side,sec,{minute:m,user}),px,pz-108-clearance)
     }
    }}
@@ -649,7 +668,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
   warung:[-815,-9,-745,-9,'Es tehnya dua, Bu!','Sekalian pisang goreng, ya.'],
   pos:[40,-55,109,-55,'Nanti malam siapa yang ronda?','Aku ikut habis magrib.'],
   market:[695,-154,779,-154,'Susu sama roti sudah?','Sudah, tinggal bayar!'],
-  cafe:[121,523,196,523,'Kopinya wangi banget.','Coba kue kelapanya juga.'],
+  cafe:[18,523,93,523,'Kopinya wangi banget.','Coba kue kelapanya juga.'],
   hulu:[-358,-192,-350,-108,'Pelampungnya goyang!','Ssst, tunggu sebentar…'],
   hilir:[-541,269,-628,386,'Ada ikan di bawah situ.','Umpanku malah habis!']
  }
@@ -703,7 +722,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
     const fishing=a==='hulu'||a==='hilir',drink=a==='warung'||a==='cafe'
     const d=Math.cos(cat.dir)>=0?1:-1,bob=Math.sin(t*.004+i)
     if(drink)stool(u,v)
-    outdoorCat({x:u,y:v,dir:cat.dir,moving:!a,shopping:a==='market'||(!a&&cat.shopping),sitting:drink||fishing,time:t,scale:.91,avatar:i%5,outfit:(i*3)%5,accessory:i%3,id:'visitor'+i})
+    outdoorCat({x:u,y:v,dir:cat.dir,moving:!a,shopping:a==='market'||(!a&&cat.shopping),sitting:drink||fishing,time:t,scale:.91,avatar:rivals[12+i].avatar,outfit:rivals[12+i].outfit,accessory:i%3,id:'visitor'+i})
     if(fishing){
      const fx=stream(v)+d*5,fy=v+3*bob
      line([u+d*12,v-21,fx-d*18,v-64,fx,v-69],ink,4)
@@ -719,12 +738,9 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
       line([2,-8,4,-17,8,-18],'#de5c49',2)
      })
     }
-    if(dist(x-u,y-v)<95)put(u,v-81,()=>{
-     box(-32,-9,64,18,'#fff9ebdd',ink,1.2,9)
-     text(name,0,0,11,ink)
-    })
     const partner=visitors[i^1],turn=(t/1000+pair*3)%18-seat*4
-    if(a&&partner.active&&partner.activity===a&&turn>=0&&turn<3.4)
+    if(hasFavor(user,12+i))favorMark(u,v,t,drink||fishing?80:92)
+    else if(a&&partner.active&&partner.activity===a&&turn>=0&&turn<3.4)
      comicBubble(stops[a][4+seat],u,v-110-clearance)
    }}
    visitors.push(cat);objects.push(cat)
@@ -785,6 +801,8 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
    if(d<best){best=d;nearest=id}
   }
   for(const [id,u,v] of destinations)check(id,u,v)
+  // Keep the cafe doorway usable even when a cat walks across it.
+  if(nearest===7&&Math.abs(x-sites[7].x)<=52&&isShopOpen(7))return 7
   for(const [i,p] of people.entries())if(visible(p))check(20+i,p.x,p.z)
   for(const [i,[u,v]] of harvest.entries())if(fruitReady(i))check(10+i,u,v)
   return nearest
@@ -998,7 +1016,7 @@ export function mountWorld(container,{avatar,enter,outfit=0,fruitReady,hasMissio
   }
   const a=near(),hint=document.querySelector('#near')
   if(hint){
-   const str=a<0?'':a>=20?'Bicara '+rivals[a-20].name:a>=16?'Mancing':a>=10?'Petik catnip':isShopOpen(a)?'Masuk '+sites[a].title:sites[a].title+' (Tutup)'
+   const str=a<0?'':a>=20?'Ngobrol':a>=16?'Mancing':a>=10?'Petik catnip':isShopOpen(a)?'Masuk '+sites[a].title:sites[a].title+' (Tutup)'
    if(hint.textContent!==str)hint.textContent=str
    const action=a<0?'':'go'+a
    if(hint.dataset.a!==action)hint.dataset.a=action

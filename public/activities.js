@@ -1,3 +1,5 @@
+import {credit} from './wallet.js'
+import {orders,isShopOpen} from './stories.js'
 import {fishing,fishIcon,species} from './fishing.js'
 import {effect} from './audio.js'
 import {drawActor} from './actor.js'
@@ -26,6 +28,10 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
   const isHouse=k==='decor'||!!houseStyles[k]
   const tabs=isHouse?'<div class="styleTabs" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px">'+[['decor','Perabot'],['wall','Tembok'],['floor','Lantai'],['rug','Karpet']].map(([id,t])=>btn('tab-'+id,t,k===id?'primary':'')).join('')+'</div>':''
   const source=houseStyles[k]||items[k]
+  const errands=storeOnly&&k==='decor'?orders(user).map(({i,n})=>{
+   const [name,price]=items.decor[n.item]
+   return '<div class="merch">'+sample(k,n.item)+'<div class="merchInfo"><b>'+name+'</b><small>Uang titipan '+n.name+' ('+price+' koin)</small></div>'+btn('orderFor'+i,'Beli untuk '+n.name,'primary')+'</div>'
+  }).join(''):''
   const list=source.map((v,i)=>{
    if(!v)return ''
    const [name,price]=v,got=owned(k,i)
@@ -34,7 +40,7 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
    const placed=k==='decor'&&got&&!user.hiddenDecor.includes(i)
    const active=k==='decor'?placed:houseStyles[k]?user.houseStyle[k]===i:user[k]===i
    const rule=!got?unlockRules[k+'-'+i]:null
-   const cur=rule?.stat==='oyenReward'?user.league?.stats?.[3]?.win||0:rule?(user[rule.stat]||0):0
+   const cur=rule?.stat==='oyenReward'?user.league?.stats?.[3]?.win||0:rule?.stat==='tournamentReward'?0:rule?(user[rule.stat]||0):0
    const locked=rule&&cur<rule.min
    let label,actName,cls,disabled
    if(storeOnly&&got){label='Dimiliki';actName='owned';cls='';disabled=true}
@@ -42,14 +48,19 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
     if(placed){label='Simpan';actName='unequip-decor-'+i;cls='';disabled=false}
     else{label='Pasang';actName='purchase-decor-'+i;cls='primary';disabled=false}
    }else{
-    label=rule?.stat==='oyenReward'?'Hadiah':active?'Dipakai':got?'Pakai':allowed?price+' koin':'Beli di toko'
+    label=(rule?.stat==='oyenReward'||rule?.stat==='tournamentReward')?'Hadiah':active?'Dipakai':got?'Pakai':allowed?price+' koin':'Beli di toko'
     actName='purchase-'+k+'-'+i
     cls=active?'':'primary'
     disabled=active||!got&&(!allowed||locked||price>user.coins)
    }
-   const desc=k==='decor'&&i===5&&!got?'<small>Muat 2 ikan</small>':locked?'<small class="merchReq">'+icon('lock',12)+' '+rule.label+' ('+cur+'/'+rule.min+')</small>':''
-   const art=k==='skin'?'<button class="deckZoom" data-a="previewDeck'+i+'" aria-label="Lihat dek '+name+'">'+sample(k,i)+'</button>':k==='outfit'?'<button class="tryOn" data-a="tryOn'+i+'" aria-label="'+name+'" title="'+name+'">'+sample(k,i)+'</button>':sample(k,i)
-   const action=previewOnly?'<span class="boutiqueOnly">Di butik</span>':btn(actName,label,cls,disabled)
+   const desc=k==='decor'&&i===5&&!got?'<small>Muat 2 ikan</small>':locked?'<small class="merchReq">'+icon('lock',12)+' '+rule.label+(rule.stat==='tournamentReward'?'':' ('+cur+'/'+rule.min+')')+'</small>':''
+   const art=k==='skin'?'<button class="deckZoom" data-a="previewDeck'+i+'" aria-label="Lihat dek '+name+'">'+sample(k,i)+'</button>':k==='outfit'?'<button class="tryOn" data-a="tryOn'+i+'" aria-label="Coba '+name+'" title="Coba '+name+'">'+sample(k,i)+'</button>':sample(k,i)
+   if(k==='outfit'){
+    const cost=!got&&allowed?'<small>'+price+' koin</small>':''
+    const action=previewOnly?'<span class="boutiqueOnly">Di butik</span>':btn(actName,got?label:'Beli',cls,disabled)
+    return '<div class="merch">'+art+'<div class="merchInfo"><b>'+name+'</b>'+cost+'</div>'+action+desc+'</div>'
+   }
+   const action=btn(actName,label,cls,disabled)
    return '<div class="merch">'+art+'<div class="merchInfo"><b>'+name+'</b>'+desc+'</div>'+action+'</div>'
   }).join('')
   const title=storeOnly?'Griya Perabot':k==='outfit'&&allowed?'Butik':({skin:'Galeri kartu',outfit:'Lemari',decor:'Isi rumah',wall:'Tembok rumah',floor:'Lantai rumah',rug:'Karpet & tirai'})[k]
@@ -59,10 +70,12 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
    '<path fill="#8bbb63" d="M5 18Q1 4 20 4Q21 22 5 18Z"/><path d="M3 21L14 10"/>',
    '<circle cx="7.5" cy="12.5" r="4.5" fill="#fffef288"/><circle cx="16.5" cy="12.5" r="4.5" fill="#fffef288"/><path d="M12 12.2H12.01M3 11.5L1 10.5M21 11.5L23 10.5"/>'
   ]
-  const accLabels=['Lepas','Pita','Daun','Kacamata']
-  const wardrobe=k==='outfit'?'<div class="closet"><figure><div class="lookTurn">'+turnButton(-1,'kiri')+'<canvas width="300" height="300" role="img"></canvas>'+turnButton(1,'kanan')+'</div><figcaption aria-live="polite" aria-atomic="true"></figcaption></figure><div>'+accLabels.map((label,i)=>'<button data-a="wear'+i+'" aria-label="'+label+'" title="'+label+'" class="'+((user.accessory||0)===i?'primary':'')+'"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="#51352b" fill="none" stroke-width="2" stroke-linecap="round">'+accessories[i]+'</svg></button>').join('')+'</div></div>':''
+  accessories.push('<path fill="#489fc3" d="M2 15Q3 3 11 5Q19 6 18 14L23 17H2Z"/>','<path fill="#ffc434" d="M4 19L2 6L8 11L12 3L16 11L22 6L20 19Z"/>')
+  const crown=user.league?.stats?.[3]?.win>0
+  const accLabels=['Lepas aksesori','Pita','Daun','Kacamata','Topi','Mahkota']
+  const wardrobe=k==='outfit'?'<div class="closet"><figure><div class="lookTurn">'+turnButton(-1,'kiri')+'<canvas width="900" height="900" role="img"></canvas>'+turnButton(1,'kanan')+'</div><figcaption aria-live="polite" aria-atomic="true"></figcaption></figure><article><b>Aksesori</b><div class="extras">'+accLabels.map((label,i)=>'<button '+(i===5&&!crown?'disabled ':'')+'data-a="wear'+i+'" aria-label="'+label+'" title="'+label+'" class="'+((user.accessory||0)===i?'primary':'')+'"><svg aria-hidden="true" viewBox="0 0 24 24" stroke="#51352b" fill="none" stroke-width="2" stroke-linecap="round">'+accessories[i]+'</svg></button>').join('')+'</div>'+(crown?'':'<small>Kalahkan Oyen untuk mendapat mahkota.</small>')+'<div class="clothesTitle"><b>Baju</b>'+(allowed?'<span>'+user.coins+' koin</span>':'')+'</div>'+list+'</article></div>':''
   const unequipAll=!storeOnly&&k==='decor'&&placedDecor(user).length>0?btn('unequip-decor-all','Simpan semua perabot','wide'):''
-  show(title,wardrobe+(wardrobe&&!allowed?'':wallet())+tabs+list+unequipAll+(!storeOnly&&k==='decor'&&!user.houseReward?btn('achievement','Hadiah 3 perabot (+60 koin)','primary wide',user.decor.length<3):'')+(!allowed?'<small>Beli di '+({skin:'Pos Ronda atau Minimarket',outfit:'Butik',decor:'Griya Perabot',wall:'Griya Perabot',floor:'Griya Perabot',rug:'Griya Perabot'})[k]+'.</small>':''))
+  show(title,wardrobe||(wallet()+tabs+errands+list+unequipAll+(!storeOnly&&k==='decor'&&!user.houseReward?btn('achievement','Hadiah 3 perabot (+60 koin)','primary wide',user.decor.length<3):'')+(!allowed?'<small>Beli di '+({skin:'Pos Ronda atau Minimarket',outfit:'Butik',decor:'Griya Perabot',wall:'Griya Perabot',floor:'Griya Perabot',rug:'Griya Perabot'})[k]+'.</small>':'')))
   if(wardrobe){
    const canvas=dlg.querySelector('.closet canvas'),figure=canvas.closest('figure')
    const turn=step=>tryOn(Number(canvas.dataset.look),(Number(canvas.dataset.view)+step+views.length)%views.length)
@@ -96,13 +109,14 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
   const view=rotation??Number(canvas.dataset.view||0)
   const {dir,name}=views[view]
   const ctx=canvas.getContext('2d')
-  ctx.clearRect(0,0,canvas.width,canvas.height)
-  drawActor(ctx,{x:150,y:265,avatar:user.avatar,outfit:i,accessory:user.accessory,scale:3.12,dir,time:1500,id:'preview-'+view})
+  ctx.setTransform(3,0,0,3,0,0)
+  ctx.clearRect(0,0,300,300)
+  drawActor(ctx,{x:150,y:265,preview:true,avatar:user.avatar,outfit:i,accessory:user.accessory,scale:3.12,dir,time:1500,id:'preview-'+view})
   canvas.dataset.look=i
   canvas.dataset.view=view
   const outfit=items.outfit[i][0]
   canvas.setAttribute('aria-label',outfit+', tampak '+name.toLowerCase())
-  canvas.closest('figure').querySelector('figcaption').textContent=outfit+(user.outfit===i?'':' (Coba)')+' - '+name
+  canvas.closest('figure').querySelector('figcaption').innerHTML=(user.outfit===i?'':'Coba ')+outfit+'<br>'+name
   for(const b of dlg.querySelectorAll('.tryOn'))b.setAttribute('aria-pressed',String(b.dataset.a==='tryOn'+i))
  }
  function bagCard(){
@@ -128,17 +142,26 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
  function pocket(){
   show('Tas',bagCard())
  }
- const earn=n=>{user.coins+=n;store({kind:'coin',amount:n});msg('+'+n+' koin')}
+ const earn=(n,kind,details)=>{credit(user,kind,n,undefined,details);store({kind:'coin',amount:n});msg('+'+n+' koin')}
  const fishValue=()=>(user.fish||[]).reduce((sum,id)=>sum+species[id][2],0)
  function act(a,place){
+  if(/^orderFor[01]$/.test(a)){
+   const order=orders(user).find(o=>o.i===Number(a.at(-1)))
+   if(!order||place!==5||!isShopOpen(5))return true
+   order.q.purchased=true
+   store()
+   show('Pesanan terkirim','<p>'+items.decor[order.n.item][0]+' sudah dikirim ke '+order.n.name+'. Koinmu tetap utuh.</p>'+btn('mission'+order.i,'Lihat misi','primary wide'))
+   return true
+  }
   const houseShop=k=>shop(k,[2,5].includes(place),undefined,place===5)
   if(fish.act(a,place)||mg.act(a))return true
-  if(/^tryOn[0-7]$/.test(a)){effect('wear');tryOn(+a.at(-1));dlg.scrollTop=0;return true}
+  if(/^tryOn[0-8]$/.test(a)){effect('wear');tryOn(+a.at(-1));dlg.scrollTop=0;return true}
   if(!canDecorate()&&/^(decor$|furnish$|tab-|unequip-decor-|purchase-(decor|wall|floor|rug)-)/.test(a)){
    msg('Hanya tuan rumah yang bisa mengatur perabot')
    return true
   }
-  if(/^wear[0-3]$/.test(a)){
+  if(/^wear[0-5]$/.test(a)){
+   if(a==='wear5'&&!(user.league?.stats?.[3]?.win>0))return true
    const look=Number(dlg.querySelector('.closet canvas').dataset.look)
    effect('wear')
    user.accessory=Number(a.at(-1));store();shop('outfit',place===4,look)
@@ -157,12 +180,12 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
     btn('sellAll','Jual semua catnip (+'+user.fruit*8+' koin)','wide',!user.fruit)+bagCard())
   }
   else if(a==='sellFish'&&place===0&&user.fish?.length){
-   const total=fishValue()
-   user.fish=[];dlg.close();earn(total)
+   const total=fishValue(),sold=user.fish.slice()
+   user.fish=[];dlg.close();earn(total,'fish',sold)
   }
   else if(a==='sellAll'||a==='sellExtra'){
    const amount=Math.max(0,user.fruit-(a==='sellExtra'?2:0))
-   if(amount){user.fruit-=amount;dlg.close();earn(amount*8)}
+   if(amount){user.fruit-=amount;dlg.close();earn(amount*8,'catnip',amount)}
   }
   else if(a==='upgradeBag'){
    const nextTier=bagTiers[(user.bag||0)+1]
@@ -204,7 +227,7 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
    if(buying){
     if(k==='outfit'&&place!==4)return true
     const rule=unlockRules[k+'-'+i]
-    if(rule&&(user[rule.stat]||0)<rule.min){msg('Belum terbuka: '+rule.label);return true}
+    if(rule&&(rule.stat==='tournamentReward'||(user[rule.stat]||0)<rule.min)){msg('Belum terbuka: '+rule.label);return true}
     if(user.coins<price)return true
     if(price)effect('pay')
     user.coins-=price
@@ -222,7 +245,7 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
    if(k==='decor'||houseStyles[k])houseShop(k)
    else shop(k,k==='outfit'?place===4:[1,3].includes(place))
   }
-  else if(/^previewDeck[0-5]$/.test(a)){
+  else if(/^previewDeck[0-8]$/.test(a)){
    const i=+a.at(-1)
    show(items.skin[i][0],'<div class="deckPortrait">'+back(i)+'</div>'+btn('cards','Kembali ke galeri','wide'),'deckPreview')
   }
@@ -234,7 +257,7 @@ export function activities(user,{feed,save,btn,show,msg,dlg,refresh,onStyleChang
   }
   else if(a==='furnish'||a==='decor'){effect('select');houseShop('decor')}
   else if(a==='achievement'){
-   if(!user.houseReward&&user.decor.length>=3){user.houseReward=true;dlg.close();earn(60)}
+   if(!user.houseReward&&user.decor.length>=3){user.houseReward=true;dlg.close();earn(60,'house')}
    else msg('Lengkapi tiga perabot rumah')
   }
   else if(a==='bag'){effect('bag');pocket()}

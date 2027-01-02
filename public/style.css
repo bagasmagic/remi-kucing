@@ -34,3 +34,22 @@ nav button,.actions button:not(.primary){color:#203f36}
 .ruleSub{margin:10px 0 2px;font-size:12px;font-weight:800;color:#6e4b30;text-transform:uppercase;letter-spacing:.04em}
 
 
+
+body .padFocus {outline:4px solid #ffdf32!important;outline-offset:-4px!important;box-shadow:0 0 0 3px #321a12,0 0 0 6px #ffe445!important}
+body .card.padFocus {z-index:200!important;box-shadow:inset 0 0 0 6px #351c11,0 0 0 3px #351c11!important}
+#padArrow{position:fixed;top:0;left:0;pointer-events:none;z-index:9999;filter:drop-shadow(0 3px 2px #32180d)}
+#padArrow:before,#padArrow:after{content:"";position:absolute;left:-20px;bottom:3px;width:40px;height:30px;background:#351c11;clip-path:polygon(0 0,100% 0,50% 100%)}
+#padArrow:after{background:#ffe338;left:-14px;bottom:9px;width:28px;height:21px}
+#padGuide{width:min(440px,94vw);max-height:94dvh;padding:clamp(14px,3vh,26px);background:#fff5dc;color:#482410;text-align:left;overflow:auto}
+#padGuide h2{text-align:center;margin:0}
+#padGuide p{line-height:1.35;margin:10px 0}
+#padGuide dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:clamp(4px,1vh,10px) 14px;font-size:clamp(14px,2vh,18px)}
+#padGuide dt{background:#58341e;color:#fff1be;border-radius:8px;text-align:center;padding:3px 8px;font-weight:900}
+#padGuide dd{margin:0;font-weight:750}
+#padGuide button{width:100%}
+#padGuide .padShape{width:22px;height:22px;stroke:currentColor;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+#padGuide .padType{display:flex;justify-content:center;align-items:center;gap:12px;margin:8px auto}
+#padGuide .padType strong{min-width:95px;text-align:center}
+#padGuide .padType button{width:36px;height:32px;min-height:32px;padding:0;font-size:24px;line-height:1}
+#padGuide dt{display:flex;align-items:center;justify-content:center;min-height:28px}
+@media(max-height:700px){#padGuide dl{gap:4px 10px;margin:6px 0}#padGuide p{margin:4px 0}}

@@ -11,11 +11,14 @@ async function player(browser,name,viewport={width:390,height:844}){
  p.setDefaultTimeout(12000)
  await openShops(p)
  await p.goto('http://127.0.0.1:'+server.address().port)
+ await p.click('#start [data-a=authTab-register]')
  await p.fill('#name',name)
  await p.fill('#pin','4921')
  await click(p,'signup')
  await p.waitForFunction(()=>!!localStorage.getItem('profile'))
  await p.waitForSelector('#village canvas')
+ await p.click('.coachNote .skip')
+ await p.evaluate(()=>localStorage.setItem('remiTutorial:'+JSON.parse(localStorage.profile).playerId,'true'))
  return p
 }
 

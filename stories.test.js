@@ -55,10 +55,10 @@ test('Hadiah satu kali per sif dan tidak bisa diklaim terlambat',()=>{
 test('Jadwal warga konsisten dengan lokasi misi dan perjalanan lintas hari',async()=>{
  const {routine}=await import('./public/stories.js')
  for(const [i,n] of residents.entries()){
-  for(let m=n.start;m<n.end;m++)assert.equal(routine(i,m).inside,[0,4,3,1][i])
+  for(const d of n.days)for(let m=d*1440+n.start;m<d*1440+n.end;m++)assert.equal(routine(i,m).inside,[0,4,3,1][i])
   for(let m=0;m<1440;m++){
    const p=routine(i,m)
-   assert.deepEqual(p,routine(i,m+1440))
+   assert.deepEqual(p,routine(i,m+7*1440))
    if(p.inside===null){
     assert.notEqual(p.from,p.to)
     assert.ok(p.progress>=0&&p.progress<1)
@@ -80,6 +80,7 @@ test('Jam aktif NPC: dini hari hanya ronda yang aktif, timePhase & isActiveAt te
  assert.equal(timePhase(1400),'dini_hari')
  assert.equal(isActiveAt(300,1320,120),false)
  assert.equal(isActiveAt(960,390,120),true)
+ at(120)
  // At 02:00 (120), only ronda resident (Oyen, index 3) is active
  assert.equal(isResidentActive(0,120),false)
  assert.equal(isResidentActive(1,120),false)
@@ -377,4 +378,101 @@ test('Hujan bisa reda di tengah obrolan Oyen tanpa mengubah jawaban',()=>{
  assert.match(body,/cipratan/)
  handle('nextTopic3')
  assert.doesNotMatch(body,/deres lagi/)
+})
+
+test('Jurnal membedakan upah butik dari bonus misi Boba',()=>{
+ at(1440+720)
+ const user={quests:{},cool:{4:100}}
+ let body
+ const handle=stories({user,show:(_,html)=>body=html,btn:id=>id})
+ handle('journal')
+ assert.match(body,/Ikon koin menandai pekerjaan berupah/)
+ assert.doesNotMatch(body,/Temui Boba untuk mengambil hadiah/)
+ user.quests[1]={start:windowFor(residents[1]).start,before:100}
+ handle('journal')
+ assert.match(body,/Boba<\/b><small>Pilah minimal 1 kain/)
+ user.cool[4]=101
+ handle('journal')
+ assert.match(body,/Temui Boba untuk mengambil hadiah/)
+ user.quests[1].done=true
+ handle('journal')
+ assert.doesNotMatch(body,/Temui Boba untuk mengambil hadiah/)
+})
+
+test('Rotasi misi satu hari unik, konsisten setelah muat ulang, mencakup semua warga',async()=>{
+ const {offer,guestIds,dayIndex}=await import('./public/stories.js')
+ const found=new Set(),guests=new Set()
+ for(let seed=0;seed<12;seed++){
+  const user={playerId:'PLR-'+seed,quests:{}}
+  for(let day=0;day<21;day++){
+   const t=day*1440
+   const ids=guestIds(user,t)
+   ids.forEach(id=>guests.add(id))
+   const current=new Set()
+   for(const i of [0,1,2,3,...ids]){
+    if(i<4&&!residents[i].days.includes(dayIndex(t)))continue
+    const n=offer(user,i,t)
+    assert.ok(n.name&&n.title&&n.goal)
+    assert.equal(n.title,offer(structuredClone(user),i,t+1).title)
+    assert.ok(!current.has(n.title),n.title)
+    current.add(n.title)
+    found.add(n.title)
+   }
+  }
+ }
+ assert.equal(guests.size,24)
+ assert.equal(found.size,16)
+})
+
+test('Balas kekalahan hanya menghitung kemenangan baru dan hadiah dibayar sekali',async()=>{
+ const {offer}=await import('./public/stories.js')
+ at(960)
+ const user={coins:0,wins:4,quests:{},cool:{}}
+ for(let j=0;j<100;j++){
+  user.playerId='PLR-'+j
+  if(offer(user,2).kind==='revenge')break
+ }
+ const nop=()=>{}
+ const h=stories({user,save:nop,show:nop,btn:nop,refresh:nop})
+ h('accept2')
+ h('claim2')
+ assert.equal(user.coins,0)
+ user.wins++
+ h('claim2')
+ h('claim2')
+ assert.equal(user.coins,55)
+ assert.equal(user.questsDone,1)
+})
+
+test('Dua warga tidak bisa menerima ikan yang sama dan titipan kedaluwarsa',async()=>{
+ const {guestIds}=await import('./public/stories.js')
+ at(960)
+ const user={playerId:'PLR-guest',coins:0,fish:[3],quests:{}}
+ const ids=guestIds(user)
+ const nop=()=>{}
+ const h=stories({user,save:nop,show:nop,btn:nop,refresh:nop})
+ for(const id of ids){
+  user.quests[id]={start:0,kind:'fish'}
+  h('claim'+id)
+ }
+ assert.equal(user.coins,28)
+ assert.deepEqual(user.fish,[])
+ user.fish.push(2)
+ at(1441)
+ h('claim'+ids[1])
+ assert.equal(user.coins,28)
+ assert.deepEqual(user.fish,[2])
+})
+
+test('Petugas ronda berganti setiap malam dan tetap di pos setelah tengah malam',async()=>{
+ const {routine,watchId}=await import('./public/stories.js')
+ const {availability}=await import('./public/challenges.js')
+ for(const [d,id] of [1,3,2,0,3,1,3].entries()){
+  for(let t=d*1440+1320;t<d*1440+(id===0?1776:1800);t++){
+   assert.equal(watchId(t),id)
+   assert.equal(routine(id,t).inside,1)
+   assert.equal(availability(id,t%1440,t),'Di pos')
+   if(id!==3)assert.equal(routine(3,t).inside,8)
+  }
+ }
 })

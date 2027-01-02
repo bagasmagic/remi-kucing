@@ -64,21 +64,21 @@ try{
   assert.deepEqual(await state(),initial)
   console.log(room,'OK')
  }
- await click('authTab-register')
- await p.fill('#name','Kopi')
- await p.fill('#pin','384201')
- await click('signup')
- await p.click('#coach .skip')
+ // Import a pre-existing local player instead of assigning a new balance after login.
  await p.evaluate(async()=>{
-  const profile={...JSON.parse(localStorage.profile),coins:2500,questsDone:4}
+  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'register',username:'Kopi',pin:'384201',profile:{registered:true,coins:2500,questsDone:4}})})
+  const {profile,authToken}=await r.json()
   localStorage.profile=JSON.stringify(profile)
-  await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'profile_save',authToken:JSON.parse(localStorage.authToken),profile})})
+  localStorage.authToken=JSON.stringify(authToken)
  })
  await p.reload()
  await click('continueGame')
  await click('tour');await click('go4');await click('seat0')
  await p.waitForSelector('.closet')
- for(let i=0;i<8;i++){
+ assert.ok(await p.locator('[data-a=wear5]').isDisabled())
+ await click('wear4')
+ assert.equal((await profile()).accessory,4)
+ for(let i=0;i<9;i++){
   await click('tryOn'+i)
   assert.equal((await profile()).coins,2500)
   assert.equal(await p.locator('.tryOn[aria-pressed=true]').count(),1)
@@ -114,6 +114,10 @@ try{
  await p.setViewportSize({width:960,height:760})
  await p.waitForTimeout(450)
  if(process.env.REMI_PREVIEW)await p.screenshot({path:'preview-bahan.png'})
+ await p.waitForFunction(()=>!localStorage['pending:'+JSON.parse(localStorage.profile).playerId],null,{timeout:7000})
+ const cloud=await p.evaluate(async()=> (await (await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'profile_get',authToken:JSON.parse(localStorage.authToken)})})).json()).profile)
+ assert.equal(cloud.coins,(await profile()).coins)
+ assert.deepEqual(cloud.houseStyle,(await profile()).houseStyle)
  assert.deepEqual(errors,[])
- console.log('Lulus: 8 pratinjau, pembelian baju dan 3 bahan rumah')
+ console.log('Lulus: 9 pratinjau, pembelian baju dan 3 bahan rumah')
 }finally{await browser?.close();server.close()}

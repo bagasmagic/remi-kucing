@@ -14,6 +14,8 @@ try{
  p.setDefaultTimeout(7000)
  p.on('pageerror',e=>{console.log(e.stack);issues.push(e.message)})
  const click=a=>p.locator('[data-a="'+a+'"]').first().click()
+ // Tap the exposed index. The center is covered by the next card.
+ const takeVisibleCard=()=>p.locator('[data-a="take1"]').click({position:{x:12,y:14}})
  await openShops(p)
  await p.goto(url)
  await click('authTab-register')
@@ -97,7 +99,7 @@ try{
    await p.waitForSelector('dialog .standings')
    await click('x')
   }
-  await click('take1')
+  await takeVisibleCard()
   await click('confirm3')
   await p.waitForSelector('.myGroups .card')
   if(count===8)for(const [width,height] of sizes){
@@ -124,7 +126,7 @@ try{
  await click('lobby');await click('seat0');await click('resume')
  await p.waitForSelector('.table.ceki')
  if(await p.locator('[data-a=lessonSkip]').isVisible())await click('lessonSkip')
- await click('pick3');await click('pick4');await click('take1')
+ await click('pick3');await click('pick4');await takeVisibleCard()
  await p.waitForSelector('dialog [data-a=confirm2]')
  assert.equal(await p.locator('dialog .cardPreview .card').count(),3)
  assert.doesNotMatch(await p.innerText('dialog'),/Pilih susunan|Seri|Tris|Turun/i)

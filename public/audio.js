@@ -274,6 +274,24 @@ export async function sound(type,pan=0){
   last[type]=((last[type]??0)+1+Math.floor(Math.random()*3))%4
   name+=last[type]+1
  }
+ if(type==='kentongan'){
+  // Three hollow wooden bamboo knocks for Festival Malam Kentongan.
+  const base=ctx.currentTime+.02
+  for(let k=0;k<3;k++){
+   const t0=base+k*.24
+   const osc=ctx.createOscillator(),env=ctx.createGain(),flt=ctx.createBiquadFilter()
+   osc.type='triangle'
+   osc.frequency.setValueAtTime(k===2?520:460,t0)
+   osc.frequency.exponentialRampToValueAtTime(k===2?340:300,t0+.11)
+   flt.type='bandpass';flt.frequency.value=620;flt.Q.value=2.4
+   env.gain.setValueAtTime(.0001,t0)
+   env.gain.linearRampToValueAtTime(.52,t0+.008)
+   env.gain.exponentialRampToValueAtTime(.0001,t0+.14)
+   osc.connect(flt).connect(env).connect(buses.sfx)
+   osc.start(t0);osc.stop(t0+.16)
+  }
+  return
+ }
  if(type==='deal'){
   for(const cue of ['ceki','turn','scoop1','scoop2','scoop3'])load(cue)
   for(const variant of ['take','drop','move'])for(let i=1;i<=4;i++)load(variant+i)

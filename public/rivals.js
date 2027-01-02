@@ -1,3 +1,5 @@
+export const playerAvatars=[0,1,2,3,4,5,6,7,9,10,11,12]
+import {credit} from './wallet.js'
 export const oyenRounds=3
 // Use completed rounds so existing saves and losses count equally.
 export const milestones=[
@@ -47,7 +49,7 @@ export function claimLevels(user){
  if(coins){
   user.league??=cleanLeague()
   user.league.paidLevel=progress(user).level
-  user.coins+=coins
+  credit(user,'level',coins,'level-'+user.league.paidLevel)
  }
  return coins
 }
@@ -58,7 +60,9 @@ export const outings=[
  ['Pandan','Bolu',1,550,445,'cafe',605,'pos',825,'warung',1030,'market',1210],
  ['Ketan','Madu',-1,-325,365,'hulu',605,'cafe',770,'hilir',950,'pos',1140],
  ['Piko','Ceri',-1,550,395,'hilir',605,'hulu',825,'pos',915,'cafe',1090],
- ['Abu','Pita',1,-325,630,'market',825,'hulu',965,'warung',1150,'cafe',1320]
+ ['Abu','Pita',1,-325,630,'market',825,'hulu',965,'warung',1150,'cafe',1320],
+ ['Arang','Wijen',-1,550,1080,'hulu',1170,'pos',1320,'cafe',1425],
+ ['Kayu','Awan',1,40,330,'market',480,'pos',560]
 ]
 const guestStyles=['Santai','Pemberani','Teliti','Bertahan','Agresif','Adaptif']
 export const rivals=[
@@ -76,7 +80,7 @@ export const rivals=[
  ['Susu',1,3,1,'Pemula',390,1230],
  ...outings.flatMap(([a,b,,,start,...plan],j)=>[a,b].map((name,k)=>{
   const i=j*2+k
-  return [name,i%5,i*3%5,1+i%4,guestStyles[i%6],start,plan.at(-1)]
+  return [name,name==="Ucil"?5:i<12?i%5:i-3,i*3%5,1+i%4,guestStyles[i%6],start,plan.at(-1)]
  }))
 ].map(([name,avatar,outfit,level,style,start,end],id)=>({id,name,avatar,outfit,level,style,start,end}))
 export function opponent(id,challenge=true){

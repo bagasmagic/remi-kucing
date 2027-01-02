@@ -368,9 +368,12 @@ function finish(s,w,reason){
  for(const p of s.players){
   Object.assign(p,settleHand(p,s.j,r,s.closed!=null&&p!==s.players[w]))
   p.bonus=p===s.players[w]?closingBonus(s.closed,s.j,r):0
+  if(p.bust)Object.assign(p,{plus:0,minus:0,bonus:0,fine:250})
   p.delta=p.plus+p.bonus-p.minus-p.fine
   p.score=r.allowNegativeScore?p.score+p.delta:Math.max(0,p.score+p.delta)
  }
+ // Fixed-round tournaments rank the whole stage, even beyond either score limit.
+ if(s.fixedRounds)return
  const top=Math.max(...s.players.map(p=>p.score))
  if(top>=r.targetScore||s.players.some(p=>p.score<=-r.targetScore)){
   // -1 ends a tied match without awarding a champion bonus.

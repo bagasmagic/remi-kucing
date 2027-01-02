@@ -339,6 +339,7 @@ test('Ngebom tidak memberi kemenangan tutup dan semua kartu tetap ada',()=>{
  s.players[0].hand.push(s.deck.pop(),s.deck.pop())
  step(s,0,'discard',s.players[0].hand[0])
  assert.equal(s.phase,'end');assert.equal(s.winner,null);check(s)
+ assert.equal(s.players[0].delta,-250)
 })
 
 test('Denda komit tidak mengenai pratinjau, aksi di luar giliran atau data rusak',async()=>{
@@ -445,7 +446,7 @@ test('Ngebom diprioritaskan di atas tangkapan di kursi berikutnya',()=>{
  step(s,0,'discard',6)
  assert.equal(s.phase,'end');assert.equal(s.winner,null)
  assert.equal(s.players[0].bust,true);assert.equal(s.pile.at(-1),6)
- assert.equal(s.players[0].fine,0)
+ assert.equal(s.players[0].fine,250)
 })
 
 test('Pembagian tujuh putaran mendahului penentuan Joker tanpa memindahkan As ke kursi pertama',t=>{

@@ -14,7 +14,12 @@ const residents = [
 ]
 // Oyen uses the actual app icon in a circular portrait like other residents,
 // clip only the outer yellow field when attaching the head to the body.
-residents.push(residents[0])
+residents.push(residents[0],
+  {...residents[4],fur:'#242631',shade:'#141520',sky:'#ffc767'},
+  {...residents[3],fur:'#35323a',shade:'#221f2c',mark:'#ed9853',sky:'#9cdace'},
+  {...residents[7],fur:'#ac6346',shade:'#85432f',mark:'#66362c',sky:'#ffda99'},
+  {...residents[1],fur:'#e0ebf1',shade:'#b4c7da',mark:'#7186a2',sky:'#efb5c2'}
+)
 const mascot=typeof Image==='undefined'?null:new Image()
 if(mascot)mascot.src='/icon-512.png'
 function iconHead(c){
@@ -49,6 +54,14 @@ function drawHead(c,n,pose,blink){
   const contour='M-20 -4 Q-18 -17 -5 -17 Q8 -19 16 -12 Q20 -8 20 -1 C26 11 11 17 0 17 C-15 17 -26 10 -20 -4Z'
   path(contour,fur,null)
   path('M-20 -5 Q-15 11 0 12 Q15 13 20 5 Q17 17 0 17 Q-26 15 -20 -5',shade,null)
+  if(n===10){
+    path('M-18 -7 Q-14 -17 -3 -16 L-7 -9 Q-9 -5 -18 -7 M10 -12 Q18 -9 19 0 L12 -3Z',mark,null)
+    dot(-14,4,4,3,mark)
+  }
+  if(n===11||n===12){
+    for(const x of [-7,0,7])path('M'+(x-2)+' -15 q2 '+(x?15:21)+' 4 0Z',mark,null)
+    if(n===12)path('M-19 -4 Q-18 -12 -5 -7 L-1 0 Q-10 8 -19 -4 M19 -4 Q18 -12 5 -7 L1 0 Q10 8 19 -4',mark,null)
+  }
   if(n===4&&!back)path('M-12 11 L0 -10 L12 11 Q0 21 -12 11',ivory,null)
   if(n===5)path('M-17 -5 Q-15 -14 0 -9 Q16 -14 17 -5 Q14 11 0 13 Q-14 11 -17 -5',mark,null)
   if(n===6)path('M-18 -9 Q-10 -20 -2 -16 Q-9 -1 -18 -9 M6 -15 Q21 -11 19 1 Q8 2 6 -15',mark,null)
@@ -61,13 +74,14 @@ function drawHead(c,n,pose,blink){
   if(!back){
     c.save()
     if(side){c.translate(11,0);c.scale(.8,1)}
-    if(n!==1)dot(0,8,side?11:10,6.5,ivory)
+    if(n!==1&&n!==9)dot(0,8,side?11:10,6.5,ivory)
     for(const k of [-1,1]){
       if(k===1&&side)continue
       const x=side?-4:8*k
-      dot(x+3.7*k,5.6,3.6,2.2,pink)
+      if(n!==9)dot(x+3.7*k,5.6,3.6,2.2,pink)
       if(n===5||n===4||n===2&&k===1)dot(x,-.4,3.15,3.9,ivory)
-      if(blink)path('M'+(x-2)+' 0 q2 2 4 0',null,ink,1.9)
+      if(n>=9&&!blink)dot(x,-.5,3.65,4.35,['#ffca59','#98dfaa','#ffdc86','#a6eeff'][n-9])
+      if(blink)path('M'+(x-2)+' 0 q2 2 4 0',null,n===9||n===10?ivory:ink,1.9)
       else{
         dot(x,-.6,2.2,3.3,'#321f25')
         dot(x-.6,-2,.85,1,ivory)
@@ -75,8 +89,8 @@ function drawHead(c,n,pose,blink){
       if(n===0||n===1)path('M'+(x-1.6)+' -6 q2 -1.5 3 0',null,ink,1.1)
     }
     if(side)c.translate(6,0)
-    path('M-2 3 Q0 2 2 3 L0 5 Z',n===1?pink:ink,ink,1)
-    path('M0 5 Q-1 9 -4 7 M0 5 Q1 9 4 7',null,ink,1.35)
+    path('M-2 3 Q0 2 2 3 L0 5 Z',n===1||n===9?pink:ink,ink,1)
+    path('M0 5 Q-1 9 -4 7 M0 5 Q1 9 4 7',null,n===9?ivory:ink,1.35)
     c.restore()
     {
       path('M-15 5 L-24 3 M-15 8 L-23 10',null,ink,1.2)
@@ -98,28 +112,31 @@ function drawHead(c,n,pose,blink){
 
 // Small, bounded sprite caches avoid re-drawing paths on every animation tick.
 const layers=new Map(), portraits=new Map(), turns=new Map()
-function layer(key,fn,w=210,h=222,ox=105,oy=132){
-  if(!layers.has(key)){
+const previewLayers=new Map()
+function layer(key,fn,w=210,h=222,ox=105,oy=132,density=1){
+  const cache=density===1?layers:previewLayers
+  w*=density;h*=density
+  if(!cache.has(key)){
     const raw=document.createElement('canvas'), sticker=document.createElement('canvas')
     raw.width=sticker.width=w;raw.height=sticker.height=h
     const ctx=raw.getContext('2d'), g=sticker.getContext('2d')
-    ctx.setTransform(3,0,0,3,ox,oy);fn(ctx)
-    for(let a=0;a<Math.PI*2;a+=Math.PI/6)g.drawImage(raw,8*Math.cos(a),8*Math.sin(a))
+    ctx.scale(density,density);ctx.transform(3,0,0,3,ox,oy);fn(ctx)
+    for(let a=0;a<Math.PI*2;a+=Math.PI/6)g.drawImage(raw,8*density*Math.cos(a),8*density*Math.sin(a))
     g.globalCompositeOperation='source-in';g.fillStyle=paper;g.fillRect(0,0,w,h)
     g.globalCompositeOperation='source-over'
     // Leave the neckline open so there is no sticker seam across the collar.
     if(key.startsWith('h')){
-      g.clearRect(57,147,96,74)
+      g.clearRect(57*density,147*density,96*density,74*density)
     }
     g.drawImage(raw,0,0)
-    if(layers.size>=128)layers.delete(layers.keys().next().value)
-    layers.set(key,sticker)
+    if(cache.size>=(density===1?128:5))cache.delete(cache.keys().next().value)
+    cache.set(key,sticker)
   }
-  return layers.get(key)
+  return cache.get(key)
 }
-if(mascot)mascot.onload=()=>{for(const k of layers.keys())if(/^(h8|sleep8)/.test(k))layers.delete(k)}
-const head=(n,pose,blink)=>layer('h'+n+pose+blink,c=>drawHead(c,n,pose,blink))
-export const fabrics=[['#46998e','#326960',ivory],['#c04249','#812d39',ivory],['#344877','#222e55','#ffc340'],['#8ac699','#508968',ivory],['#87365c','#582343','#ffbe48'],['#496f9c','#2e4a6e','#f5c762'],['#d4694a','#9c3e2c','#ffe082'],['#2c3852','#1b2338','#ffd257']]
+if(mascot)mascot.onload=()=>{previewLayers.clear();for(const k of layers.keys())if(/^(h8|sleep8)/.test(k))layers.delete(k)}
+const head=(n,pose,blink,density=1)=>layer('h'+n+pose+blink,c=>drawHead(c,n,pose,blink),210,222,105,132,density)
+export const fabrics=[['#46998e','#326960',ivory],['#c04249','#812d39',ivory],['#344877','#222e55','#ffc340'],['#8ac699','#508968',ivory],['#87365c','#582343','#ffbe48'],['#496f9c','#2e4a6e','#f5c762'],['#d4694a','#9c3e2c','#ffe082'],['#2c3852','#1b2338','#ffd257'],['#e73543','#84152d',ivory]]
 // Coordinates relative to the feet. A pose is mirrored only after assembly.
 const joints=[
   {neck:[0,-49],shoulder:11,hip:6,grip:[23,-29],width:1},
@@ -128,7 +145,7 @@ const joints=[
 ]
 function garment(outfit=0){
   const [coat,dark,accent]=fabrics[outfit]||fabrics[0]
-  return {id:outfit,coat,dark,accent,short:outfit===0||outfit===2,flare:[0,0,0,0,1,0,1.6,1][outfit]||0,sleeve:outfit===1?ivory:coat,
+  return {id:outfit,coat,dark,accent,short:outfit===8||outfit===0||outfit===2,flare:[0,0,0,0,1,0,1.6,1][outfit]||0,sleeve:outfit===1?ivory:coat,
     cuff:[ivory,coat,ivory,dark,accent,accent,accent,accent][outfit]||ivory}
 }
 function body(c,n,pose,step,outfit,sitting,shopping,handsBusy,holding){
@@ -225,7 +242,15 @@ function jacket(c,pose,outfit,{coat,dark,accent}){
     }
     c.restore()
   }
-  if(outfit===0){
+  if(outfit===8){
+    belt(-14,ivory,1)
+    face(()=>{
+      path('M-10 -33L0 -27L10 -33',null,ivory,2)
+      if(!back)path('M5 -27h5v4l-2.5 2L5 -23Z',gold,dark,.8)
+      c.fillStyle=ivory;c.font='900 '+(back?14:10)+'px sans-serif';c.textAlign='center'
+      c.fillText('10',back?0:-2,-16)
+    })
+  }else if(outfit===0){
     belt(-15,ivory,1.35)
     if(!back)face(()=>path('M-9 -33Q0 -23 9 -33',null,ivory,2.1))
     path(back?'M10 -34L-10 -13':side?'M-6 -34L12 -16':'M-10 -33L8 -15',null,ink,4.5)
@@ -327,14 +352,18 @@ function jacket(c,pose,outfit,{coat,dark,accent}){
   }
 }
 const garmentImages=new Map()
+export function drawGarment(c,id){
+  const cloth=garment(id)
+  jacket(c,0,id,cloth)
+  arms(c,0,0,0,cloth,false,false,true)
+}
 export function outfitIcon(id){
   if(!garmentImages.has(id)){
     const tile=document.createElement('canvas')
     tile.width=tile.height=144
     const c=tile.getContext('2d'),cloth=garment(id)
     c.setTransform(3,0,0,3,72,134)
-    jacket(c,0,id,cloth)
-    arms(c,0,0,0,cloth,false,false,true)
+    drawGarment(c,id)
     garmentImages.set(id,tile.toDataURL())
   }
   return garmentImages.get(id)
@@ -385,7 +414,17 @@ function arms(c,n,pose,gait,{id,sleeve,cuff,flare,dark,short},shopping,holding,i
 }
 function drawAccessory(c,accessory,pose){
   const {path,dot}=pens(c)
-  if(accessory===1){
+  if(accessory===4){
+    path('M-15 -14Q-14 -28 0 -28Q14 -28 15 -14Q0 -11 -15 -14Z','#246ba3')
+    path('M0 -27Q5 -24 5 -14',null,'#154368',1)
+    dot(0,-28,2,1.4,'#ffce69',ink,1)
+    if(pose!==2)path(pose===1?'M3 -15Q28 -17 24 -11Q16 -10 3 -13Z':'M-14 -15Q0 -18 14 -15Q13 -7 0 -10Q-13 -7 -14 -15Z','#489fc3')
+  }else if(accessory===5){
+    path('M-11 -15L-14 -28L-6 -23L0 -32L6 -23L14 -28L11 -15Q0 -12 -11 -15Z','#ffc434')
+    path('M-10 -18Q0 -15 10 -18',null,'#fff59b',2)
+    for(const x of [-14,0,14])dot(x,x?-28:-32,1.8,1.8,'#ffe795',ink,1)
+    if(pose!==2)dot(pose?7:0,-20,2.4,3,'#e9324c',ink,1)
+  }else if(accessory===1){
     path('M8 -17 Q-2 -28 0 -15 Q0 -10 8 -15 Q19 -8 17 -20 Q15 -24 8 -17Z','#e85563')
     dot(8,-16,2,2,'#ffcf59',ink,1)
   }else if(accessory===2){
@@ -473,7 +512,7 @@ function holdUmbrella(ctx,n,outfit,pose,t,wave,rain){
   ctx.restore()
 }
 const catShadows=new Map()
-export function drawActor(ctx,{x,y,shadowLength=1,dir=Math.PI/2,moving=false,stride,time=0,avatar=0,outfit=0,sitting=false,sleeping=false,shopping=false,scale=1,id=avatar,accessory=0,sip=null,rain=0,handsBusy=!!sip}){
+export function drawActor(ctx,{x,y,preview=false,shadowLength=1,dir=Math.PI/2,moving=false,stride,time=0,avatar=0,outfit=0,sitting=false,sleeping=false,shopping=false,scale=1,id=avatar,accessory=0,sip=null,rain=0,handsBusy=!!sip}){
   const n=Number(avatar)%residents.length, t=time+n*462
   if(sleeping){
     const breath=1+Math.sin(t*.0025)*.025
@@ -520,7 +559,7 @@ export function drawActor(ctx,{x,y,shadowLength=1,dir=Math.PI/2,moving=false,str
   ctx.translate(0,(sitting?5:0)-bounce*.48)
   const lean=sip?(.18*sip.reach-.11*sip.lift):0
   ctx.rotate(lean)
-  ctx.drawImage(layer('b'+n+':'+outfit+':'+pose+step+':'+sitting+':'+shopping+':'+handsBusy+':'+!!rain,c=>body(c,n,pose,step,outfit,sitting,shopping,handsBusy,!!rain)),-35,-44,70,74)
+  ctx.drawImage(layer('b'+n+':'+outfit+':'+pose+step+':'+sitting+':'+shopping+':'+handsBusy+':'+!!rain,c=>body(c,n,pose,step,outfit,sitting,shopping,handsBusy,!!rain),210,222,105,132,preview?3:1),-35,-44,70,74)
   if(rain){
     if(pose===2)holdUmbrella(ctx,n,outfit,pose,t,wave,rain)
     ctx.save()
@@ -528,7 +567,7 @@ export function drawActor(ctx,{x,y,shadowLength=1,dir=Math.PI/2,moving=false,str
   const [nx,ny]=joints[pose].neck
   ctx.translate(nx,ny-bounce*.52)
   ctx.rotate(wave*.065+Math.sin(t*.0022)*.023+fold*.11-(sip?.tilt||0)*.15)
-  ctx.drawImage(head(n,pose,t%3270<104||sip?.tilt>.6),-35,-44,70,74)
+  ctx.drawImage(head(n,pose,t%3270<104||sip?.tilt>.6,preview?3:1),-35,-44,70,74)
   drawAccessory(ctx,accessory,pose)
   if(rain){
     ctx.restore()

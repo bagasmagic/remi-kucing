@@ -89,8 +89,7 @@ body,body :is(button,input,select,h1,h2,h3,dialog,.hud,.dock,.table.ceki,.ceki .
 .table.ceki .pile .card{--step:max(26px,calc(var(--w)*.39));flex:none;box-shadow:-1px 1px 3px #39231865,0 2px #b79878}
 .table.ceki :is(.groups,.myGroups) article .card{--step:max(17px,calc(var(--w)*.45));flex:none;box-shadow:-1px 1px 2px #492a2277,0 1px #b79878}
 .table.ceki :is(.pile,.groups,.myGroups) .card:not(:last-child){
- width:var(--step);min-width:0;margin:0;border-radius:calc(var(--w)*.092) 0 0 calc(var(--w)*.092);
- box-shadow:inset 1px 0 #fffdfa,0 1px #b79878,3px 0 #fff8e7
+ width:var(--w);margin:0 calc(var(--step) - var(--w)) 0 0
 }
 .table.ceki .pile .card:not(:last-child):enabled:hover{background:#ffdf8b;translate:0 0}
 .table.ceki :is(.groups,.myGroups) .card.wild small{font:900 clamp(9px,calc(var(--w)*.25),13px)/1.1 Nunito;padding:0 1px}
@@ -173,7 +172,6 @@ body,body :is(button,input,select,h1,h2,h3,dialog,.hud,.dock,.table.ceki,.ceki .
 
 /* A single preprinted panel per card. Narrow stacks use the matching index sheet. */
 .card[data-id] .cardPrint{display:block;position:absolute;inset:0 0 auto;aspect-ratio:5/7;background-image:url(faces.svg);background-size:1300% auto;background-repeat:no-repeat;border-radius:inherit}
-.table.ceki :is(.pile,.groups,.myGroups) .card:not(:last-child) .cardPrint{background-image:url(indices.svg);inset:0 auto auto 50%;transform:translateX(-50%);width:min(100%,calc(var(--w)*.62));aspect-ratio:42/80}
 
 .merch .artBack{width:clamp(48px,15vw,68px);margin-bottom:6px}
 
@@ -245,7 +243,7 @@ body,body :is(button,input,select,h1,h2,h3,dialog,.hud,.dock,.table.ceki,.ceki .
 .inspectSeat svg{flex:none}
 .result .inspectSeat small{display:block;font-size:.85em;font-weight:700}
 .result .inspectSeat[aria-expanded=true]{background:#185d54;color:#fff8da}
-.inspectSeat[aria-expanded=true] svg{transform:rotate(90deg)}
+.inspectSeat[aria-expanded=true]>svg{transform:rotate(90deg)}
 .result .roundTable td:first-child{width:25%}
 .result .roundTable tbody td:nth-child(4),.penalty,.lostGroup,.lossCard b{color:#952f23}
 .result .roundTable tbody tr:has([aria-expanded=true]){background:#86c6ad35}
@@ -694,5 +692,63 @@ dialog .merch .boutiqueOnly{font-size:12px;font-weight:800;text-align:center;min
  .table.ceki.playing .actions{grid-template-rows:repeat(2,38px)}
 }
 :where(.oyenFace){width:40px;height:40px}
-.oyenFace{display:inline-block;border-radius:50%;overflow:hidden;vertical-align:middle;background:#f6af57;flex-shrink:0}
-.oyenFace>img{width:100%;height:100%;display:block;object-fit:cover;transform:scale(1.7) translateY(-8%);transform-origin:50% 50%}
+.oyenFace{display:inline-block;border-radius:50%;overflow:hidden;vertical-align:middle;background:#ffbf52;flex-shrink:0}
+.oyenFace>img{width:100%;height:100%;display:block;object-fit:cover;transform:scale(.88) translateY(3%);clip-path:polygon(9% 5%,24% 5%,50% 16%,76% 5%,91% 5%,95% 80%,75% 93%,25% 93%,5% 80%)}
+
+dialog:has(.closet){width:min(94vw,850px);max-width:96vw}
+dialog .closet{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);align-items:stretch;height:min(65dvh,510px)}
+dialog .closet article{grid-area:1/1;overflow:auto;overscroll-behavior:contain;padding:2px 5px 8px 0}
+dialog .closet figure{grid-area:1/2;display:flex;flex-direction:column;justify-content:center;background:radial-gradient(ellipse,#fff5d9,#f1c78e);border-radius:18px;box-shadow:inset 0 0 0 2px #ad653644}
+dialog .closet .lookTurn{flex-wrap:wrap}
+dialog .closet .lookTurn canvas{order:-1;width:100%;max-width:min(100%,45dvh);background:none}
+dialog .closet .lookTurn:after{content:"";order:-1;width:100%}
+.extras{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.extras button{min-width:0;min-height:38px}
+.extras svg{width:24px;height:24px}
+
+dialog .closet article{display:block;text-align:left;min-width:0}
+.closet .extras{margin:6px 0;grid-template-columns:repeat(6,1fr)}
+.closet .extras button{padding:3px}
+.closet article small{display:block;font-size:12px;line-height:1.35}
+.clothesTitle{display:flex;justify-content:space-between;align-items:center;margin-top:16px;border-bottom:2px solid #cc9c69;padding-bottom:5px}
+.clothesTitle span{font-weight:800;font-size:12px}
+dialog .closet .merch{display:grid;grid-template-columns:54px 1fr auto;grid-template-areas:"art name act" "req req req";align-items:center;gap:0 8px;padding:9px 0;text-align:left;width:100%;max-width:none;margin:0}
+dialog .closet .merch .tryOn{grid-area:art;justify-self:start}
+dialog .closet .merchInfo{grid-area:name;justify-self:stretch;display:block;width:100%;margin:0;min-width:0;text-align:left;white-space:normal}
+dialog .closet .merchInfo b{display:block;text-align:left}
+dialog .closet .merch :is(button:not(.tryOn),.boutiqueOnly){grid-area:act;justify-self:end;width:82px;min-width:0;padding:5px 2px;font-size:13px;min-height:38px;text-align:center}
+dialog .closet .merchReq{grid-area:req;justify-self:start;text-align:left;margin-top:5px}
+@container (max-width:580px){
+ .closet .extras{grid-template-columns:repeat(3,1fr)}
+ dialog .closet .merch{grid-template-columns:44px 1fr;grid-template-areas:"name name" "art act" "req req";column-gap:3px}
+ dialog .closet .merchInfo{font-size:13px;margin-bottom:5px}
+ dialog .closet .merch .tryOn{width:44px;height:44px;min-width:44px;min-height:44px;padding:1px}
+ dialog .closet .merch .tryOn .garment{width:40px;height:40px}
+ dialog .closet .merch :is(button:not(.tryOn),.boutiqueOnly){width:min(100%,80px);font-size:12px}
+ dialog .closet article small{font-size:11px}
+}
+@media(max-width:480px){
+ dialog:has(.closet){padding-inline:10px}
+ dialog .closet{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:6px}
+}
+@media(max-height:480px){dialog .closet .lookTurn canvas{max-width:38dvh}}
+
+:root[data-pad-hint] #near:before{display:grid;place-items:center;background:ivory;color:#442d27;box-shadow:0 2px #cdac7b;width:27px;height:27px;padding:0;border-radius:50%;font-size:16px;font-weight:900;content:"A"}
+:root[data-pad-hint="cross"] #near:before{content:"";background:ivory url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 5L19 19M19 5L5 19' fill='none' stroke='%23442d27' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center/21px no-repeat}
+
+.padOnly{display:none}
+:root[data-pad-hint] .padOnly{display:block;text-align:center;margin-top:6px}
+:root[data-pad-hint] .padOnly b:before{content:"A"}
+:root[data-pad-hint=cross] .padOnly b:before{content:"\2715"}
+body summary.padFocus{border-radius:10px;background:#ffdf3255}
+
+:root[data-pad-hint] .actions .callCeki svg{display:none}
+:root[data-pad-hint] .actions .callCeki:before{content:"Y";display:inline-grid;place-items:center;width:1.3em;height:1.3em;border-radius:50%;background:#492618;color:#ffdf54;font-weight:900}
+:root[data-pad-hint=cross] .actions .callCeki:before{content:"";background:#492618 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3L22 20H2Z' fill='none' stroke='%23fff5dc' stroke-linejoin='round' stroke-width='2.6'/%3E%3C/svg%3E") center/72% no-repeat}
+
+.inspectSeat{position:relative;overflow:visible}
+.inspectSeat .roundSticker{
+ position:absolute;top:-12px;left:-7px;margin:0;width:23px;height:23px;
+ transform:rotate(-19deg);pointer-events:none;
+ filter:drop-shadow(1px 0 white) drop-shadow(-1px 0 white) drop-shadow(0 1px white) drop-shadow(0 -1px white) drop-shadow(0 2px 1px #562c2240)
+}

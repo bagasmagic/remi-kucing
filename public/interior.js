@@ -1,3 +1,4 @@
+import {drawGarment} from './actor.js'
 import {landscape,drapes} from './views.js'
 import {grade} from './lighting.js'
 import {rivals} from './rivals.js'
@@ -5,10 +6,10 @@ import {gathering} from './challenges.js'
 import {cafeScene,cafeScale,pickCafeGuests,tables as cafeTables} from './cafe.js'
 import {texture} from './materials.js'
 import {buildingSticker,stallCounter,snackCounter,shopSticker,homeSticker,good,cafeChair,natureSticker,wallSticker} from './stickers.js'
-import {brushes,houseRug,aquarium,furnish,project as roomProject,footprints,intersects,stickerDraw} from './furnish.js'
+import {brushes,houseRug,aquarium,furnish,trophyShelf,project as roomProject,footprints,intersects,stickerDraw} from './furnish.js'
 import {tiles} from './art.js'
 import {houseStyles,placedDecor} from './market.js'
-import {placeNames as places,light,dayShort,routine,residents,residentChatter,pairChatter,isActiveAt,isResidentActive,minute,residentMission,stationMission} from './stories.js'
+import {placeNames as places,light,dayShort,watchDay,watchId,routine,residents,residentChatter,pairChatter,isActiveAt,isResidentActive,minute,hasFavor,residentMission,stationMission} from './stories.js'
 import {drawActor} from './actor.js'
 export {places}
 const wall=['#f7cc8b','#ebbc7a','#f9dea7','#cbe4c9','#ffd3bf','#d8c9a8','#f9dea7','#eed8be','#f9dea7']
@@ -37,7 +38,7 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
  const friend=index===6,kos=index===8
  const visiting=kos&&tenant!=null
  const rooms=[
-  {wall:1,floor:1,rug:2,decor:[2]},     // Mochi (Warung/Kebun)
+  {wall:1,floor:1,rug:2,decor:[2]},       // Mochi (Warung/Kebun)
   {wall:4,floor:1,rug:4,decor:[4]},     // Boba (Butik)
   {wall:2,floor:3,rug:0,decor:[3,5]},   // Cimol (Minimarket)
   {wall:3,floor:2,rug:3,decor:[1,4]}    // Oyen (Pos Ronda)
@@ -101,6 +102,14 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
  function toggleFridge(){
   effect('switch')
   fridgeUntil=performance.now()<fridgeUntil?0:performance.now()+3400
+ }
+ const couch={x:553,y:373,dir:1.57,sleep:true,item:4}
+ function busy(item){
+  return locals.some(p=>p.sleeping&&p.item===item)||privateRoom()&&r().members.some((m,i)=>i!==r().me&&!m.seated&&pose(m)?.item===item)
+ }
+ function pose(m){
+  if(m.x===couch.x&&m.y===373)return couch
+  if(m.x===couch.x&&m.y===374)return {...couch,y:374,sleep:false}
  }
  function rest(at){
   if(resting?.sleep)stopEffect('sleep')
@@ -258,7 +267,7 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
   for(const w of [130,110])poly([400-w,348,400,348-w*.52,400+w,348,400,348+w*.52,400-w,348],null,'#d97a52',3)
  }
  function pavilion(t){
-  landscape(g,0,0,800,205,site,0,reduceMotion?0:t,light())
+  landscape(g,0,0,800,570,site,0,reduceMotion?0:t,light())
   for(let x=170;x<=630;x+=29)rect(x,124,11,80,'#b26f44',1)
   for(const v of [117,188])rect(160,v,480,14,'#e0a264')
   for(const x of [147,627])rect(x,0,26,206,'#925234')
@@ -268,10 +277,28 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
   rect(140,55,170,95,'#254e47')
   text('JADWAL RONDA',225,71,17,ivory)
   line([152,83,298,83],ivory,1)
-  text(residents[3].days.map(d=>dayShort[d]).join(', '),225,97,15,gold)
-  text('18.00 – 06.00',225,117,15,ivory)
-  text(residents[3].name,225,138,15,gold)
+  text(dayShort[watchDay()],225,97,15,gold)
+  text('22.00 – 06.00',225,117,15,ivory)
+  text(residents[watchId()].name,225,138,15,gold)
+  const fp=typeof window!=='undefined'?window.__festivalPhase:'closed'
+  if(fp&&fp!=='closed'){
+   // Temporary Festival Malam Kentongan poster beside the ronda board
+   rect(348,54,116,96,'#fff3d6',2.5,ink)
+   rect(354,60,104,22,'#c6473a',0,null)
+   text('FESTIVAL',406,75,13,ivory)
+   text('MALAM',406,104,14,ink)
+   text('KENTONGAN',406,123,13,'#993636')
+   text(fp==='open'?'BUKA':'SEGERA',406,141,11,'#6b3c20')
+  }
   g.restore()
+  if(typeof window!=='undefined'&&(window.__festivalPhase==='h1'||window.__festivalPhase==='open')){
+   // Temporary festive pennant banner along the top beam
+   const cols=['#e05a47','#ffca4f','#fff2cc','#d47a3e']
+   for(let k=0;k<11;k++){
+    const px=175+k*45
+    poly([px-12,22,px+12,22,px,44],cols[k%cols.length],ink,2)
+   }
+  }
  }
  function frontPost(){
   for(const x of [0,766]){
@@ -371,7 +398,7 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    else if(index===5)wallSticker(g,4,120,56,154,136)
    else shelf(127,65,index)
    if(index===3)wallSticker(g,3,522,78,154,150)
-   else if(index===4)wallSticker(g,1,514,78,166,148)
+   else if(index===4)clothesRack(597,108,[6,3,4],'#d38b50')
    else if(index===5)wallSticker(g,5,522,78,154,152)
    else if(index===7)homeSticker(g,7,527,58,141,95)
    else if(index===0)homeSticker(g,8,526,54,146,99)
@@ -398,7 +425,24 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
   
 
  }
+ function clothesRack(x,y,ids,color){
+  oval(x,y+111,80,8,'#54212130',null)
+  for(const side of [-1,1]){
+   const u=x+side*73
+   rect(u-4,y,8,110,color,4)
+   rect(u-12,y+102,24,10,color,5)
+  }
+  rect(x-77,y,154,9,color,4)
+  ids.forEach((id,i)=>{
+   const u=x+(i-1)*46
+   line([u-5,y+3,u-5,y-3,u+4,y-3,u+5,y+7,u,y+12,u,y+17],ink,3)
+   line([u-21,y+30,u,y+16,u+21,y+30],ink,5)
+   line([u-21,y+30,u,y+16,u+21,y+30],gold,2)
+   g.save();g.translate(u,y+95);g.scale(1.85,1.85);drawGarment(g,id);g.restore()
+  })
+ }
  function displayStand(t){
+  if(index===4)return clothesRack(606,238,[2,8,1],'#ef9991')
   if(index===7)return
   const art={3:7,4:6}[index]
   if(art!=null&&shopSticker(g,art,515,187,182,182))return
@@ -487,6 +531,7 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    }
   }
  }
+ let asleepLastFrame
  const locals=[];let seatedGuests=[]
  function updateResidents(){
   locals.length=0
@@ -496,9 +541,10 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    if(gathering.has(i))return
    const p=routine(i)
    if((visiting&&tenant!==i)||p.inside!==(kos?8:friend?6:index))return
-   const sleeping=visiting&&!isResidentActive(i,m)&&decor().includes(4)
+   const sleeping=visiting&&!isResidentActive(i,m)
    if(sleeping){
-    locals.push({x:553,y:373,i,n,walking:false,dir:1.57,sleeping:true})
+    const spot=decor().includes(4)?couch:{x:272,y:340}
+    locals.push({...spot,i,n,walking:false,dir:1.57,sleeping:true})
     return
    }
    const [u,v]=visiting?[247,340]:friend?[[180,271],[250,341],[480,278],[565,341]][i]:
@@ -539,10 +585,16 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    i=10
   }
   if(i>=10&&i<16){navigate({x:cafeSeats[i-10].x,y:i<12?344:474,i});return}
-  if(i===16){navigate({x:480,y:432,i});return}
+  if(house&&i>=16&&i<=18){
+   const item=4
+   if(!decor().includes(item))return
+   if(busy(item))return interact('occupied')
+   if(i===16)return interact('sofa')
+   navigate({x:480,y:432,i});return
+  }
   if(i>=20){
    const p=locals.find(p=>p.i===i-20)
-   if(p)navigate(p.sleeping?{x:480,y:432,i}:{x:p.x,y:p.y+(!play&&p.x<360?132:48),i})
+   if(p&&!p.sleeping)navigate({x:p.x,y:p.y+(!play&&p.x<360?132:48),i})
    return
   }
   const a=actions[i];if(!a)return
@@ -570,7 +622,8 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    if(house){
     if(Math.hypot(x-actions[0].x,y-actions[0].y)<130){go(0);return}
     if(decor().includes(4)&&Math.hypot(x-560,y-375)<135){go(16);return}
-    if(!visiting&&Math.hypot(x-265,y-225)<105){interact('wardrobe');return}
+    if(!visiting&&!home&&Math.hypot(x-400,y-224)<92){interact('trophyShelf');return}
+ if(!visiting&&Math.hypot(x-265,y-225)<105){interact('wardrobe');return}
     if(!visiting&&decor().includes(1)&&Math.hypot(x-555,y-220)<110){interact('tv');return}
     if(decor().includes(5)&&Math.hypot(x-165,y-335)<110){if(!home)interact('fishList');return}
     if(decor().includes(2)&&Math.hypot(x-160,y-240)<110){toggleFridge();return}
@@ -610,7 +663,7 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
   const guest=seatedGuests.find(p=>Math.abs(u-p.x)<34&&v>p.y-105&&v<p.y+5)
   if(guest){interact('talk'+guest.id);return}
   const marker=markers.find(m=>Math.hypot(u-m.x,v-m.y)<24)
-  if(marker){go(marker.target);return}
+  if(marker){if(marker.guest!=null)interact('talk'+marker.guest);else go(marker.target);return}
   if(index===7){
    const n=cafeSeats.findIndex(at=>Math.abs(at.x-u)<37&&v>=at.y-71&&v<=at.y+39)
    if(n>=0&&cafeSeats[n]!==resting&&!occupied(n)){go(10+n);return}
@@ -619,11 +672,11 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
   if(house&&decor().includes(2)&&u>99&&u<215&&v>88&&v<250){toggleFridge();return}
   if(house&&decor().includes(5)&&u>60&&u<166&&v>244&&v<380){if(!home)interact('fishList');return}
   if(visiting&&tenant!==3&&u>520&&u<675&&v>60&&v<235){interact('resident'+tenant);return}
-  if(house&&!visiting&&u>211&&u<320&&v>145&&v<252){interact('wardrobe');return}
+  if(house&&!home&&u>328&&u<472&&v>98&&v<210){interact('trophyShelf');return}
+ if(house&&!visiting&&u>211&&u<320&&v>145&&v<252){interact('wardrobe');return}
   if(house&&decor().includes(1)&&u>495&&u<620&&v>70&&v<235){interact('tv');return}
   if(house&&decor().includes(4)&&u>490&&u<708&&v>275&&v<423){
-   const sleeper=locals.find(p=>p.sleeping)
-   go(sleeper?20+sleeper.i:16);return
+   go(16);return
   }
   if(index===7&&u>492&&u<717&&v>204&&v<322){go(u>605?11:10);return}
   const p=locals.find(p=>Math.abs(u-p.x)<36&&v>p.y-113&&v<p.y+5)
@@ -665,8 +718,11 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    const {i,x:targetX,y:targetY}=goal
    goal=path.shift()
    if(i>=10&&i<16)rest(occupied(i-10)?null:cafeSeats[i-10])
-   else if(i===16)rest({x:553,y:373,dir:1.57,sleep:true})
-   else if(i>=20){if(locals.some(p=>p.i===i-20&&Math.hypot(x-p.x,y-p.y)<160))interact('talk'+(i-20))}
+   else if(i>=17&&i<=18){
+    const at=i===18?couch:{...couch,y:374,sleep:false}
+    if(decor().includes(at.item)&&!busy(at.item))rest(at)
+   }
+   else if(i>=20){if(locals.some(p=>!p.sleeping&&p.i===i-20&&Math.hypot(x-p.x,y-p.y)<160))interact('talk'+(i-20))}
    else if(i!=null){
     seat=actions[i]?.id==='sit'
     if(seat){x=targetX;y=targetY}
@@ -726,17 +782,22 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    seatedGuests.push({x:px,y:py,id})
    add(py,()=>{
     drawActor(g,{x:px,y:py,avatar:n.avatar,outfit:n.outfit,time:t,moving:f<1,dir:f<1?Math.atan2(v-548,u-400):1.57,id:'waiting'+id})
-    tag(n.name,px,py-91,false)
    })
   }
  }
  if(house&&!home&&user.league?.badges?.includes(2)){
   const gold=user.league.badges.includes(5)
-  rect(359,79,82,72,ink,10);const metal=gold?'#ffca5f':'#d6e3e4'
-  for(const x of [386,414])oval(x,100,9,9,ink,metal,3)
-  poly([384,90,416,90,410,110,400,116,390,110],metal,ink,1)
-  rect(397,112,6,10,metal,1);rect(387,120,26,4,metal,2)
-  text(gold?'Jawara':'Penakluk',400,135,11,ivory)
+  rect(359,52,82,66,ink,10);const metal=gold?'#ffca5f':'#d6e3e4'
+  for(const x of [386,414])oval(x,71,8,8,ink,metal,3)
+  poly([384,62,416,62,410,80,400,86,390,80],metal,ink,1)
+  rect(397,82,6,9,metal,1);rect(387,90,26,4,metal,2)
+  text(gold?'Jawara':'Penakluk',400,105,11,ivory)
+ }
+ if(house&&!home){
+  const hostShelf=privateRoom()&&r().me!==r().host?r().shelf:null
+  const shelfSlots=hostShelf?hostShelf.shelf:(user.tournament?.shelf||[null,null,null])
+  const shelfDetails=hostShelf?hostShelf.details:(user.tournament?.trophies||{})
+  trophyShelf(g,332,136,136,68,shelfSlots,shelfDetails)
  }
  const activePairs=privateRoom()?[]:cafe?
   [2,4].map((n,i)=>({id:'cafe'+(i+1),a:visitorAt(n),b:visitorAt(n+1)})):
@@ -746,10 +807,17 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
   locals.some(l=>l!==self&&Math.hypot(l.x-px,l.y-py)<180)||
   activePairs.some(pr=>[pr.a,pr.b].some(c=>c&&c!==self&&Math.hypot(c.x-px,c.y-py)<180))
  updateResidents()
-  for(const p of locals)add(p.sleeping?421:p.y,()=>{
+ if(visiting){
+  const asleep=locals.some(p=>p.sleeping)
+  if(asleep!==asleepLastFrame){
+   const button=document.querySelector('[data-a="resident'+tenant+'"]')
+   if(button){button.disabled=asleep;button.hidden=asleep;asleepLastFrame=asleep}
+  }
+ }
+ if(resting?.item&&(!decor().includes(resting.item)||locals.some(p=>p.sleeping&&p.item===resting.item)))rest(null)
+  for(const p of locals)add(p.item?footprints[p.item][3]+1:p.y,()=>{
    const npcSleep=!!p.sleeping
    drawActor(g,{x:p.x,y:p.y,dir:npcSleep?1.57:p.dir,time:t,moving:!npcSleep&&p.walking,sitting:play&&!p.walking&&!npcSleep,sleeping:npcSleep,avatar:p.n.avatar,outfit:p.n.outfit,accessory:p.n.accessory,scale:cafe?cafeScale:1.08,id:'npc'+p.i})
-   if(Math.hypot(p.x-x,p.y-y)<115)tag(p.n.name,p.x,p.y-(npcSleep?74:play&&!p.walking?102:115),residentMission(p.i,index,user))
    const chat=!npcSleep&&!p.walking&&indoorListener(p.x,p.y,p)?residentChatter(p.i,t/1000,{minute:m,user,place:kos?8:friend?6:index}):''
    if(chat)bubble(chat,p.x,p.y-(play&&!p.walking?138:150))
   })
@@ -769,7 +837,6 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
     seatedGuests.push({...c,id:guest.id})
     add(c.y,()=>{
      drawActor(g,{x:c.x,y:c.y,dir:c.dir,time:t,moving:false,sitting:true,avatar:guest.avatar,outfit:guest.outfit,accessory:c.accessory,scale:cafe?cafeScale:1.05,sip:cafe?.sip(cafeSeats.findIndex(at=>at.x===c.x&&at.y===c.y)),id:'reg'+pi+'_'+side})
-     if(Math.hypot(c.x-x,c.y-y)<95&&!resting)tag(c.name,c.x,c.y-88,false)
      const speaking=side?cyc>=5.4&&cyc<9.0:cyc>=0.8&&cyc<4.4
      if(pr.a&&pr.b&&speaking&&!resting)bubble(pairChatter(pr.id,side,sec,{minute:m,user}),c.x,c.y-120)
     })
@@ -797,7 +864,7 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    if(self&&m.seated&&resting)rest(null)
    if(self&&resting&&!m.seated){
     const at=resting
-    add(index===7?at.y:421,()=>drawActor(g,{...at,y:at.y-(reduceMotion?0:5)*Math.max(0,1-(performance.now()-restedAt)/180),time:t,avatar:user.avatar,outfit:user.outfit,accessory:user.accessory,sitting:!at.sleep,sleeping:!!at.sleep,scale:cafe?cafeScale:1.06,sip:cafe?.sip(cafeSeats.indexOf(at)),id:'room'+i}))
+    add(index===7?at.y:footprints[at.item][3]+1,()=>drawActor(g,{...at,y:at.y-(reduceMotion?0:5)*Math.max(0,1-(performance.now()-restedAt)/180),time:t,avatar:user.avatar,outfit:user.outfit,accessory:user.accessory,sitting:!at.sleep,sleeping:!!at.sleep,scale:cafe?cafeScale:1.06,sip:cafe?.sip(cafeSeats.indexOf(at)),id:'room'+i}))
     return
    }
    const [u,v]=sitting?spots[seatByMember.get(i)??0]:self?[x,y]:[m.x,m.y]
@@ -813,11 +880,11 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
     while(dd>Math.PI)dd-=Math.PI*2;while(dd<-Math.PI)dd+=Math.PI*2
     p.dir+=dd*k
    }
-   const sofa=!self&&house&&!m.seated&&decor().includes(4)&&m.x===553&&m.y===373
+   const sofa=!self&&house&&!m.seated&&pose(m)
    const walking=self?moving:!sofa&&t<p.walkUntil
-   add(sofa?421:p.y,()=>{
+   add(sofa?footprints[sofa.item][3]+1:p.y,()=>{
     const lift=self&&!sitting&&!reduceMotion&&restedAt?4*Math.max(0,1-(performance.now()-restedAt)/170):0
-    drawActor(g,{x:p.x,y:p.y-lift,dir:p.dir,moving:walking&&!sitting,stride:self?stride:undefined,sitting:sitting&&!sofa,sleeping:sofa,time:t,avatar:m.avatar,outfit:self?user.outfit:m.outfit,accessory:self?user.accessory:m.accessory,id:'room'+i,scale:cafe?cafeScale:1.10})
+    drawActor(g,{x:p.x,y:p.y-lift,dir:p.dir,moving:walking&&!sitting,stride:self?stride:undefined,sitting:sofa?!sofa.sleep:sitting,sleeping:!!sofa?.sleep,time:t,avatar:m.avatar,outfit:self?user.outfit:m.outfit,accessory:self?user.accessory:m.accessory,id:'room'+i,scale:cafe?cafeScale:1.10})
     if(privateRoom())tag(m.name.slice(0,12),p.x,p.y-(sofa?74:96),self)
     else text('▼',p.x,p.y-(sofa?74:96),13,gold)
     if(privateRoom()&&m.emote)bubble(m.emote,p.x,p.y-(sofa?102:124))
@@ -828,10 +895,14 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
   if(!privateRoom()){
    if(taskIndex>=0&&stationAvailable(index,user)){
     const a=actions[taskIndex]
-    markers.push({x:cafe?198:a.x,y:taskIndex===left?218:index===0?196:234,target:taskIndex})
+    markers.push({x:cafe?198:a.x,y:taskIndex===left?218:index===0?196:234,job:true,target:taskIndex})
    }
    for(const p of locals)if(!p.sleeping&&residentMission(p.i,index,user)){
-    markers.push({x:p.x+40,y:p.y-85,target:20+p.i})
+    const height=play&&!p.walking?93:107
+    markers.push({x:p.x,y:p.y-height,target:20+p.i})
+   }
+   for(const p of seatedGuests)if(p.id>=4&&hasFavor(user,p.id)){
+    markers.push({x:p.x,y:p.y-(cafe?91:100),guest:p.id})
    }
   }
   const ambient=light(),shade=ambient.dark
@@ -846,21 +917,33 @@ export function room(root,index,user,interact,session,stationAvailable=stationMi
    }
   }
   for(const marker of markers){
-   const mx=marker.x,my=marker.y+Math.sin(t*.006)*4
-   oval(mx,my+2,15,15,'rgba(45,25,18,.22)',null)
-   oval(mx,my,15,15,'#ffcf48',ink,2.2)
-   text('!',mx,my+1,19,ink)
+   const mx=marker.x,base=marker.y
+   const lift=reduceMotion?0:Math.sin(t*.0015+(marker.job?1.6:0))*(marker.job?6:3)
+   const my=base-(marker.job?32:0)-lift
+   marker.y=my
+   const radius=marker.job?12:10
+   oval(mx,my,radius+3,radius+3,'#fffdf2',null)
+   oval(mx,my+2,11,11,'rgba(45,25,18,.22)',null)
+   if(marker.job){
+    oval(mx,my,12,12,'#ee9332',ink,1.7)
+    oval(mx,my-1,9,9,'#ffda59','#b3631b',1.3)
+    poly([mx,my-8,mx+4,my-1,mx,my+6,mx-4,my-1],'#ce771c',null)
+    oval(mx-5,my-6,2,1.5,'#fff9c6',null)
+   }else{
+    oval(mx,my,10,10,'#ffcf48',ink,1.6)
+    text('!',mx,my+1,15,ink)
+   }
   }
   const showExit=atExit()&&!paused&&!resting&&!r()?.members[r().me]?.seated
   if(exit.hidden===showExit)exit.hidden=!showExit
   let label=''
   if(!paused&&!resting&&!visiting&&!atExit()&&!r()?.members[r().me]?.seated){
    const nearby=house&&!home?[
-    [1,555,220,'TV'],[2,160,240,'Kulkas'],[4,560,375,'Sofa'],[5,165,335,'Akuarium'],[0,265,225,'Lemari']
-   ].find(([id,u,v])=>(!id||decor().includes(id))&&Math.hypot(u-x,v-y)<105):null
+    [1,555,220,'TV'],[2,160,240,'Kulkas'],[4,560,375,'Sofa'],[5,165,335,'Akuarium'],[7,400,224,'Rak piala'],[0,265,225,'Lemari']
+   ].find(([id,u,v])=>(!id||id===7||decor().includes(id))&&Math.hypot(u-x,v-y)<105):null
    if(nearby){
     label=nearby[3]
-    hint.onclick=()=>[()=>interact('wardrobe'),()=>interact('tv'),toggleFridge,null,()=>go(16),()=>interact('fishList')][nearby[0]]()
+    hint.onclick=()=>[()=>interact('wardrobe'),()=>interact('tv'),toggleFridge,null,()=>go(16),()=>interact('fishList'),null,()=>interact('trophyShelf')][nearby[0]]()
    }else if(!house&&!play&&index!==3){
     const i=actions.findIndex(a=>Math.hypot(a.x-x,a.y-y)<108)
     if(i>=0){label=actions[i].label;hint.onclick=()=>go(i)}

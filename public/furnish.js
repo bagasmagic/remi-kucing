@@ -39,7 +39,69 @@ export function houseRug(g,color,overhead=false){
  g.restore()
 }
 // Reuse the room drawing at high resolution, including its projected base.
+let shelfImg
 const previews=new Map()
+export function drawTrophyOnShelf(g,id,cx,by,shiny=false){
+ const {rect,oval,poly,line}=brushes(g)
+ g.save()
+ g.translate(cx,by)
+ if(id==='ikan-emas'){
+  rect(-10,-5,20,5,'#8a4c28',2,ink,1.6)
+  rect(-4,-11,8,7,'#f3b844',1,ink,1.5)
+  poly([-11,-27,11,-27,8,-12,-8,-12],'#ffd05b',ink,1.7)
+  oval(0,-19,6,3.6,'#ff943d',ink,1.2)
+  poly([-6,-19,-10,-22,-10,-16],'#ff943d',ink,1.1)
+  oval(2.5,-19.8,1.2,1.2,ink,null)
+ }else if(id==='mahkota-jawara'){
+  rect(-11,-5,22,5,'#73391e',2,ink,1.6)
+  rect(-4,-11,8,7,'#e8a832',1,ink,1.5)
+  poly([-11,-22,-12,-33,-5,-27,0,-35,5,-27,12,-33,11,-22],'#ffd763',ink,1.7)
+  oval(0,-18,10,8,'#ffcf59',ink,1.7)
+  oval(-3.5,-19,1.3,1.6,ink,null);oval(3.5,-19,1.3,1.6,ink,null)
+  poly([-1.8,-16,1.8,-16,0,-14],ink,null)
+  if(shiny){
+   const pulse=.55+.45*Math.sin(performance.now()/280)
+   g.fillStyle='rgba(255,250,210,'+pulse.toFixed(2)+')'
+   for(const [sx,sy] of [[-12,-30],[12,-28],[0,-38]]){
+    g.beginPath();g.arc(sx,sy,2.4,0,Math.PI*2);g.fill()
+   }
+  }
+ }else if(id==='laga-sahabat'){
+  rect(-10,-5,20,5,'#6b3d24',2,ink,1.6)
+  rect(-3.5,-11,7,7,'#b07244',1,ink,1.5)
+  poly([-10,-27,10,-27,7,-12,-7,-12],'#c98952',ink,1.7)
+  rect(-6,-22,12,6,'#fff1cc',1.5,ink,1.2)
+ }else if(id==='kentongan'){
+  rect(-11,-5,22,5,'#3d3559',2,ink,1.6)
+  oval(0,-8,11,5,'#ffcf60',ink,1.4)
+  rect(-5.5,-30,11,22,'#d4954c',4,ink,1.7)
+  line([0,-25,0,-13],ink,2)
+  rect(-3,-34,6,4,'#8f542c',1.5,ink,1.3)
+ }
+ g.restore()
+}
+export function trophyShelf(g,x,y,w,h,shelf=[null,null,null],details={}){
+ if(!shelfImg&&typeof Image!=='undefined'){
+  shelfImg=new Image()
+  shelfImg.src='/rak-piala.webp'
+ }
+ if(shelfImg?.naturalWidth){
+  g.drawImage(shelfImg,x,y,w,h)
+ }else{
+  const {rect,oval}=brushes(g)
+  rect(x+2,y+4,w-4,h-8,'#c8844c',8,ink,2.2)
+  rect(x,y+2,w,10,'#e8b36d',4,ink,2)
+  rect(x+8,y+18,w/2-12,h-26,'#a9663c',4,ink,1.6)
+  rect(x+w/2+4,y+18,w/2-12,h-26,'#a9663c',4,ink,1.6)
+  oval(x+w/2,y+11,5,5,'#ffdf9e',ink,1.3)
+ }
+ const slots=[x+w*.22,x+w*.5,x+w*.78]
+ const ledgeY=y+10
+ for(let i=0;i<3;i++){
+  const id=shelf?.[i]
+  if(id)drawTrophyOnShelf(g,id,slots[i],ledgeY,!!details?.[id]?.shiny)
+ }
+}
 export function preview(k){
  if(!previews.has(k)){
   const [x,y,w,h]=[null,[473,60,158,194],[92,49,130,216],[210,43,112,111],[481,252,247,183],[41,235,156,158]][k]

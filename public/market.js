@@ -1,9 +1,9 @@
 import {outfitIcon} from './actor.js'
 import {preview} from './furnish.js'
 export const items={
- outfit:[['Kaus Jalan',0],['Varsity Ceri',65],['Pelaut',110],['Hoodie Mint',150],['Songket Plum',210],['Jaket Denim',175],['Kimono Senja',240],['Jubah Juara',320]],
+ outfit:[['Kaus Jalan',0],['Varsity Ceri',65],['Pelaut',110],['Hoodie Mint',150],['Songket Plum',210],['Jaket Denim',175],['Kimono Senja',240],['Jubah Juara',320],['Jersey Nomor 10',125]],
  decor:[null,['TV tabung',180],['Kulkas mint',230],['Poster juara',175],['Sofa madu',300],['Akuarium',400]],
- skin:[['Telapak laut',0],['Hati kopi',110],['Wajik giok',170],['Raja (Terbatas)',260],['Surya (Terbatas)',360],['Jawara Oyen',0]]
+ skin:[['Telapak laut',0],['Hati kopi',110],['Wajik giok',170],['Raja (Terbatas)',260],['Surya (Terbatas)',360],['Jawara Oyen',0],['Arus Emas',0],['Mahkota Jawara',0],['Malam Kentongan',0]]
 }
 export const CATNIP_STACK=5
 export const bagTiers=[['Tas Kecil',0,6],['Tas Sedang',140,12],['Tas Besar',280,20]]
@@ -71,9 +71,12 @@ export const unlockRules={
  'decor-3':{stat:'wins',min:3,label:'Menang 3 ronde remi'},
  'decor-5':{stat:'matchWins',min:1,label:'Menangi satu pertandingan'},
  'skin-5':{stat:'oyenReward',min:10,label:'Menangi 10 duel Oyen'},
+ 'skin-6':{stat:'tournamentReward',min:1,label:'Juara turnamen publik 4 pemain'},
+ 'skin-7':{stat:'tournamentReward',min:1,label:'Juara turnamen publik 8 pemain'},
+ 'skin-8':{stat:'tournamentReward',min:1,label:'Juara festival kampung'},
  'skin-3':{stat:'wins',min:5,label:'Menang 5 ronde remi'},
  'skin-4':{stat:'cekiCatches',min:2,label:'Tangkap Ceki 2×'},
- 'outfit-4':{stat:'questsDone',min:3,label:'Bantu warga 3×'},
+ 'outfit-4':{stat:'questsDone',min:3,label:'Selesaikan 3 misi warga'},
  'outfit-5':{stat:'rounds',min:5,label:'Main 5 ronde remi'},
  'outfit-6':{stat:'wins',min:4,label:'Menang 4 ronde remi'},
  'outfit-7':{stat:'matchWins',min:1,label:'Menangi satu pertandingan'}
@@ -171,6 +174,9 @@ const backMotifs=(()=>{
 export function motif(i=0){
  const n=Number.isInteger(i)&&i>=0&&i<items.skin.length?i:0
  if(n===5)return 'url(/jawara.svg) center / 100% 100% no-repeat #102443'
+ if(n===6)return 'url(/arus-emas.svg) center / 100% 100% no-repeat #15403e'
+ if(n===7)return 'url(/mahkota-jawara.svg) center / 100% 100% no-repeat #4e1c24'
+ if(n===8)return 'url(/malam-kentongan.svg) center / 100% 100% no-repeat #14213d'
  return backMotifs[n]
 }
 export const back=i=>'<i class="artBack" style="--motif:'+motif(i)+'"></i>'

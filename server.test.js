@@ -118,7 +118,7 @@ test('Rumah permanen: kode tetap, owner rejoin tanpa duplikat, kapasitas nongkro
 })
 
 test('Akun Cloud: register, login, sync progres, duplicate/PIN salah ditolak, leaderboard',async()=>{
- const reg=await call({op:'register',username:'KucingBoss',pin:'1234',avatar:2})
+ const reg=await call({op:'register',username:'KucingBoss',pin:'1234',avatar:2,profile:{registered:true,coins:805}})
  assert.ok(reg.authToken)
  assert.match(reg.profile.playerId,/^PLR-[A-F0-9]{6}$/)
  assert.match(reg.profile.houseCode,/^[A-F0-9]{6}$/)
@@ -150,9 +150,9 @@ test('Akun Cloud: register, login, sync progres, duplicate/PIN salah ditolak, le
  const fetched=await call({op:'profile_get',authToken:logged.authToken})
  assert.equal(fetched.profile.coins,450)
 
- // leaderboard includes the user
+ // Personal stats never qualify for online ranking
  const lb=await call({op:'leaderboard'})
- assert.ok(lb.list.some(p=>p.name==='KucingBoss'&&p.matchWins===2))
+ assert.ok(!lb.list.some(p=>p.name==='KucingBoss'))
 })
 
 test('Meja online: 6 pemain, 3 dek, dan aturan kampung custom tersimpan & dipakai saat deal',async()=>{
@@ -276,8 +276,8 @@ test('Fitur teman: cari, daftar status online, simpan profil, dan undangan langs
 })
 
 test('Lemari menyimpan avatar dan aksesori, perubahan tamu terlihat tanpa mengubah rumah',async()=>{
- const reg=await call({op:'register',username:'KumisTujuh',pin:'2580',avatar:7})
- await call({op:'profile_save',authToken:reg.authToken,profile:{...reg.profile,accessory:2,outfit:3,outfits:[3]}})
+ const reg=await call({op:'register',username:'KumisTujuh',pin:'2580',avatar:7,profile:{registered:true,coins:175}})
+ await call({op:'profile_save',authToken:reg.authToken,profile:{...reg.profile,accessory:2,outfit:3,outfits:[3],coins:25}})
  const {profile}=await call({op:'login',username:'KumisTujuh',pin:'2580'})
  assert.deepEqual([profile.avatar,profile.accessory,profile.outfit],[7,2,3])
  const host=await call({op:'create',private:true,size:2,decks:1,name:'Pemilik',playerId:'PLR-CAC123',houseCode:'CAC123',decor:[1,4]})
